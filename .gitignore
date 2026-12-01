@@ -3,6 +3,5 @@
 **/__pycache__/
 *.py[cod]
 .DS_Store
-# Prebuilt binaries and packaging artifacts (distributed via Releases).
-/rust-minecraft-launcher.exe
+# Packaging artifacts (the packaged zips/tarballs distributed via Releases).
 /dist/
