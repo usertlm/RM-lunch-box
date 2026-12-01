@@ -1644,21 +1644,6 @@ impl Launcher {
                     })),
             );
         }
-        let link = |id: &'static str, label: &'static str, icon: &'static str, url: String| {
-            div()
-                .id(id)
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .px(px(8.))
-                .py(px(6.))
-                .text_color(t.muted)
-                .cursor_pointer()
-                .hover(move |s| s.text_color(t.ink).bg(t.raised.opacity(0.6)))
-                .child(blocks::icon(icon, 18., t.muted))
-                .child(blocks::pixel(14., FontWeight::MEDIUM).child(label))
-                .on_click(move |_, _, cx| cx.open_url(&url))
-        };
         let mut foot = div().mt_auto().flex().flex_col().gap(px(2.)).pt(px(12.));
         match &self.self_update {
             SelfUpdate::Downloading(version, f) => {
@@ -1699,22 +1684,6 @@ impl Launcher {
                 )
             }
             _ => {}
-        }
-        if !self.links.discord.is_empty() {
-            foot = foot.child(link(
-                "discord",
-                "Discord",
-                "message",
-                self.links.discord.clone(),
-            ));
-        }
-        if !self.links.website.is_empty() {
-            foot = foot.child(link(
-                "website",
-                lang.tr("sidebar.website"),
-                "globe",
-                self.links.website.clone(),
-            ));
         }
         foot = foot.child(
             caps(format!("Launcher {}", backend::VERSION))
