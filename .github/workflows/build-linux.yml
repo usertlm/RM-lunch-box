@@ -33,7 +33,7 @@ jobs:
       - name: Package
         run: |
           mkdir -p dist
-          tar czf dist/rust-minecraft-launcher-linux-x86_64.tar.gz -C target/release rust-minecraft-launcher
+          tar czf dist/rust-minecraft-launcher-linux-x86_64.tar.gz -C launcher/target/release rust-minecraft-launcher
           ls -l dist/
       - uses: actions/upload-artifact@v4
         with:
