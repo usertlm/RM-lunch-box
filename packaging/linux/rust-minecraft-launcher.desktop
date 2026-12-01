@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RustMinecraft
+GenericName=Game launcher
+Comment=Install, prepare and play RustMinecraft, Minecraft: Java Edition 26.3 rewritten in Rust
+Exec=rust-minecraft-launcher
+Icon=rust-minecraft
+Terminal=false
+Categories=Game;
+StartupWMClass=rust-minecraft-launcher

@@ -1,0 +1,43 @@
+[workspace]
+exclude = ["launcher"]
+members = [
+    "crates/rust-minecraft-theme",
+    "crates/rust-minecraft-core",
+    "crates/rust-minecraft-prepare",
+    "crates/rust-minecraft-friends",
+    "crates/rust-minecraft-bench",
+    "crates/rust-minecraft-telemetry",
+    "crates/rust-minecraft-port-pack",
+    "crates/rust-minecraft-mods",
+    "crates/rust-minecraft-release-sign",
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+
+# Ports mirror vanilla's Java signatures, index loops and nested generic types
+# one to one so they can be checked against the decompiled sources.
+[workspace.lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+needless_range_loop = "allow"
+large_enum_variant = "allow"
+
+# Line tables keep file:line in backtraces; full debug info made every
+# example and test binary hundreds of megabytes and slow to link.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# Optimized but quick-to-link builds for iteration: cargo build --profile fast
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

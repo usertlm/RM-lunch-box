@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RustMinecraft
+Comment=Minecraft: Java Edition 26.3, rewritten in Rust
+Exec=rust-minecraft-client
+Icon=rust-minecraft
+Terminal=false
+Categories=Game;
+StartupWMClass=rust-minecraft
+NoDisplay=true
