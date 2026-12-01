@@ -76,12 +76,18 @@ fn ram_bytes() -> Option<u64> {
     }
 }
 
-#[cfg(windows)]
 fn windows_ram_bytes() -> Option<u64> {
-    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-    let mut m: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
-    m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
-    (unsafe { GlobalMemoryStatusEx(&mut m) } != 0).then_some(m.ullTotalPhys)
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut m: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+        m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        (unsafe { GlobalMemoryStatusEx(&mut m) } != 0).then_some(m.ullTotalPhys)
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
 }
 
 /// Physical cores.
@@ -299,12 +305,7 @@ pub fn power() -> Option<&'static str> {
         });
     }
     if cfg!(windows) {
-        // ACLineStatus 0: running on the battery.
-        return windows_power_status().map(|s| if s.ACLineStatus == 0 {
-            "battery"
-        } else {
-            "ac"
-        });
+        return windows_power();
     }
     let mut on_battery = None;
     for entry in std::fs::read_dir("/sys/class/power_supply").ok()?.flatten() {
@@ -346,22 +347,50 @@ fn form() -> Option<&'static str> {
             "desktop"
         })
     } else if cfg!(windows) {
-        // BatteryFlag bit 7 (128): no system battery.
-        windows_power_status().map(|s| if s.BatteryFlag & 128 != 0 {
-            "desktop"
-        } else {
-            "laptop"
-        })
+        windows_form()
     } else {
         None
     }
 }
 
-#[cfg(windows)]
-fn windows_power_status() -> Option<windows_sys::Win32::System::Power::SYSTEM_POWER_STATUS> {
-    use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
-    let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
-    (unsafe { GetSystemPowerStatus(&mut s) } != 0).then_some(s)
+/// `ac` or `battery` on Windows, from the system power status.
+fn windows_power() -> Option<&'static str> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+        let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+        if unsafe { GetSystemPowerStatus(&mut s) } == 0 {
+            return None;
+        }
+        // ACLineStatus 0: running on the battery.
+        Some(if s.ACLineStatus == 0 { "battery" } else { "ac" })
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// `desktop` or `laptop` on Windows, from whether the system has a battery.
+fn windows_form() -> Option<&'static str> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+        let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+        if unsafe { GetSystemPowerStatus(&mut s) } == 0 {
+            return None;
+        }
+        // BatteryFlag bit 7 (128): no system battery.
+        Some(if s.BatteryFlag & 128 != 0 {
+            "desktop"
+        } else {
+            "laptop"
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
 }
 
 /// The dedicated memory of the GPU from `vendor` (`nvidia`, `amd`, `intel`, `apple`), in MiB
