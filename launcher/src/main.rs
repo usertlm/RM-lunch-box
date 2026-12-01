@@ -3626,7 +3626,37 @@ fn hide_console_window() {
     unsafe { windows_sys::Win32::System::Console::FreeConsole() };
 }
 
+/// On Windows, one launcher window at a time: a named mutex makes a second start (a double-click
+/// while the first is still opening) do nothing instead of flashing another window. CLI commands
+/// never take the mutex, so `versions`, `mods search` and the MCP server keep working alongside.
+#[cfg(windows)]
+fn single_instance() -> bool {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    use windows_sys::Win32::System::Threading::CreateMutexW;
+    let name: Vec<u16> = OsStr::new("rust-minecraft-launcher")
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        let handle = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+        if handle.is_null() {
+            return true;
+        }
+        // The handle stays open for the process lifetime (closed on exit), keeping the mutex alive.
+        GetLastError() != ERROR_ALREADY_EXISTS
+    }
+}
+
 fn main() {
+    // GUI mode (no arguments): run only one launcher window.
+    if std::env::args().len() <= 1 {
+        #[cfg(windows)]
+        if !single_instance() {
+            return;
+        }
+    }
     perf::process_started();
     backend::exe_path();
     if let Some(code) = cli::run() {

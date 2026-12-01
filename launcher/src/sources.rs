@@ -488,12 +488,17 @@ fn make_link(target: &Path, link: &Path) -> std::io::Result<()> {
         arg.push("\"");
         arg
     };
-    let status = std::process::Command::new("cmd")
-        .args(["/C", "mklink", "/J"])
+    let mut cmd = std::process::Command::new("cmd");
+    cmd.args(["/C", "mklink", "/J"])
         .raw_arg(quoted(link))
         .raw_arg(quoted(target))
-        .stdout(std::process::Stdio::null())
-        .status()?;
+        .stdout(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let status = cmd.status()?;
     match status.success() {
         true => Ok(()),
         false => Err(std::io::Error::other("mklink /J failed")),

@@ -244,12 +244,17 @@ fn point(link: &Path, target: &Path) -> std::io::Result<()> {
     #[cfg(windows)]
     {
         let _ = fs::remove_dir(link);
-        let status = Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
+        let mut cmd = Command::new("cmd");
+        cmd.args(["/C", "mklink", "/J"])
             .arg(link)
             .arg(target)
-            .stdout(Stdio::null())
-            .status()?;
+            .stdout(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let status = cmd.status()?;
         if status.success() {
             Ok(())
         } else {
