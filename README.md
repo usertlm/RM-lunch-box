@@ -28,6 +28,16 @@
 
 ---
 
+## 🎮 Game repository
+
+The game this launcher installs and launches is **RustMinecraft** — the Minecraft: Java Edition
+engine rewritten in Rust. Its source lives in its own repository:
+
+👉 [usertlm/RUST-MINECRAFT](https://github.com/usertlm/RUST-MINECRAFT) — the Rust implementation of
+Minecraft that the launcher downloads, prepares and launches.
+
+---
+
 ## 📦 Download
 
 Prebuilt binaries are attached to each release:
@@ -38,9 +48,6 @@ Prebuilt binaries are attached to each release:
 | 🐧 Linux x86_64 | `rust-minecraft-launcher-linux-x86_64.tar.gz` |
 
 👉 **[Latest release →](https://github.com/usertlm/RM-lunch-box/releases/latest)**
-
-The game engine itself lives in a separate repository
-[`usertlm/RUST-MINECRAFT`](https://github.com/usertlm/RUST-MINECRAFT); the launcher downloads and installs game builds from there.
 
 ---
 
