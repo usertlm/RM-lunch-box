@@ -3619,12 +3619,22 @@ fn menus() -> Vec<Menu> {
     ]
 }
 
+/// Hides the console window Windows gives a console-subsystem app when it is opened by
+/// double-clicking. CLI commands exit before this runs, so their output is unaffected.
+#[cfg(windows)]
+fn hide_console_window() {
+    unsafe { windows_sys::Win32::System::Console::FreeConsole() };
+}
+
 fn main() {
     perf::process_started();
     backend::exe_path();
     if let Some(code) = cli::run() {
         std::process::exit(code);
     }
+    // GUI mode: drop the blank console window before opening the window.
+    #[cfg(windows)]
+    hide_console_window();
     Application::new()
         .with_assets(blocks::Assets)
         .run(|cx: &mut App| {

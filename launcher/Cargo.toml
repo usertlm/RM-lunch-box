@@ -50,6 +50,8 @@ futures-lite = "2"
 keyring = { version = "3", features = ["apple-native"] }
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
+# Hide the console window when the GUI is opened by double-clicking (main.rs).
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 
 [target.'cfg(windows)'.build-dependencies]
 # The icon resource in the .exe (build.rs).
