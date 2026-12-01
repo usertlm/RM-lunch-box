@@ -10,10 +10,14 @@ use std::sync::OnceLock;
 use crate::payload::System;
 
 fn command_output(program: &str, args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new(program)
-        .args(args)
-        .output()
-        .ok()?;
+    let mut cmd = std::process::Command::new(program);
+    cmd.args(args);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let out = cmd.output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
     (out.status.success() && !text.is_empty()).then_some(text)
 }
@@ -66,19 +70,18 @@ fn ram_bytes() -> Option<u64> {
             .parse()
             .ok()
     } else if cfg!(windows) {
-        command_output(
-            "powershell",
-            &[
-                "-NoProfile",
-                "-Command",
-                "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory",
-            ],
-        )?
-        .parse()
-        .ok()
+        windows_ram_bytes()
     } else {
         None
     }
+}
+
+#[cfg(windows)]
+fn windows_ram_bytes() -> Option<u64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut m: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    (unsafe { GlobalMemoryStatusEx(&mut m) } != 0).then_some(m.ullTotalPhys)
 }
 
 /// Physical cores.
@@ -157,7 +160,17 @@ fn cpu_mhz() -> (Option<u32>, Option<u32>) {
 }
 
 fn powershell(command: &str) -> Option<String> {
-    command_output("powershell", &["-NoProfile", "-Command", command])
+    command_output(
+        "powershell",
+        &[
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            command,
+        ],
+    )
 }
 
 /// `nvme`, `ssd` or `hdd` for the drive `path` is on, where it can be read.
@@ -286,10 +299,8 @@ pub fn power() -> Option<&'static str> {
         });
     }
     if cfg!(windows) {
-        // BatteryStatus 1: discharging.
-        let status =
-            powershell("(Get-CimInstance Win32_Battery | Select-Object -First 1).BatteryStatus")?;
-        return Some(if status.trim() == "1" {
+        // ACLineStatus 0: running on the battery.
+        return windows_power_status().map(|s| if s.ACLineStatus == 0 {
             "battery"
         } else {
             "ac"
@@ -335,11 +346,22 @@ fn form() -> Option<&'static str> {
             "desktop"
         })
     } else if cfg!(windows) {
-        let n = powershell("@(Get-CimInstance Win32_Battery).Count")?;
-        Some(if n.trim() == "0" { "desktop" } else { "laptop" })
+        // BatteryFlag bit 7 (128): no system battery.
+        windows_power_status().map(|s| if s.BatteryFlag & 128 != 0 {
+            "desktop"
+        } else {
+            "laptop"
+        })
     } else {
         None
     }
+}
+
+#[cfg(windows)]
+fn windows_power_status() -> Option<windows_sys::Win32::System::Power::SYSTEM_POWER_STATUS> {
+    use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+    (unsafe { GetSystemPowerStatus(&mut s) } != 0).then_some(s)
 }
 
 /// The dedicated memory of the GPU from `vendor` (`nvidia`, `amd`, `intel`, `apple`), in MiB
@@ -439,28 +461,45 @@ fn fixed() -> &'static Fixed {
     })
 }
 
+/// The OS version, RAM and power, read once per process (they don't change).
+struct Env {
+    os_version: String,
+    ram_gb: u16,
+    power: &'static str,
+}
+
+fn env() -> &'static Env {
+    const GIB: f64 = (1u64 << 30) as f64;
+    static ENV: OnceLock<Env> = OnceLock::new();
+    ENV.get_or_init(|| Env {
+        os_version: os_version().unwrap_or_default(),
+        ram_gb: ram_bytes().map_or(0, |b| (b as f64 / GIB).round() as u16),
+        power: power().unwrap_or(""),
+    })
+}
+
 impl System {
     /// This machine, without the GPU and the screen. `home` is the game folder, for the kind of
     /// drive it is on.
     pub fn detect_in(home: Option<&Path>) -> Self {
-        const GIB: f64 = (1u64 << 30) as f64;
         static STORAGE: OnceLock<&'static str> = OnceLock::new();
+        let env = env();
         let fixed = fixed();
         Self {
             os: std::env::consts::OS.to_owned(),
-            os_version: os_version().unwrap_or_default(),
+            os_version: env.os_version.clone(),
             arch: std::env::consts::ARCH.to_owned(),
             cpu: cpu().unwrap_or_default(),
             threads: std::thread::available_parallelism().map_or(0, |n| n.get() as u16),
             cores: fixed.cores,
             cpu_base_mhz: fixed.base,
             cpu_boost_mhz: fixed.boost,
-            ram_gb: ram_bytes().map_or(0, |b| (b as f64 / GIB).round() as u16),
+            ram_gb: env.ram_gb,
             storage: home
                 .map(|h| *STORAGE.get_or_init(|| storage(h).unwrap_or("")))
                 .unwrap_or("")
                 .to_owned(),
-            power: power().unwrap_or("").to_owned(),
+            power: env.power.to_owned(),
             form: fixed.form.to_owned(),
             ..Self::default()
         }

@@ -245,13 +245,21 @@ pub struct Report {
 impl Report {
     /// An empty report for this machine, created now.
     pub fn new(kind: Kind, app: App) -> Report {
+        let mut report = Report::new_without_hardware(kind, app);
+        report.hardware = Hardware::detect();
+        report
+    }
+
+    /// [`Report::new`] without the hardware probes, which spawn processes: the caller fills
+    /// [`Report::hardware`] in later (on a worker thread, or when the report is written).
+    pub fn new_without_hardware(kind: Kind, app: App) -> Report {
         Report {
             format: FORMAT.to_owned(),
             version: VERSION,
             kind,
             created: utc_now(),
             app,
-            hardware: Hardware::detect(),
+            hardware: Hardware::default(),
             conditions: Conditions::default(),
             metrics: BTreeMap::new(),
             frames: Vec::new(),

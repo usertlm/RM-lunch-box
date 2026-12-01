@@ -35,14 +35,16 @@ pub struct Perf {
     dirty: bool,
     /// Off for the windows `rust_minecraft-launcher benchmark` starts: they report to it instead.
     log: bool,
+    /// Hardware and conditions are read on the first `report()`, not on the UI thread at start.
+    filled: bool,
 }
 
 impl Perf {
     pub fn new(scenario: &str) -> Perf {
-        let mut report = Report::new(Kind::Launcher, app());
+        let mut report = Report::new_without_hardware(Kind::Launcher, app());
         report.conditions.scenario = Some(scenario.to_owned());
-        report.conditions.power = rust_minecraft_bench::power_source().map(str::to_owned);
-        report.conditions.load_avg_1m = rust_minecraft_bench::load_average();
+        // Power, load average and hardware spawn commands: filled on the first `report()`, not
+        // on the UI thread as the window opens.
         let path = crate::backend::data_dir().join("benchmarks").join(format!(
             "launcher-{}-{scenario}.json",
             report
@@ -61,6 +63,7 @@ impl Perf {
             saved: Instant::now(),
             dirty: false,
             log: true,
+            filled: false,
         };
         if let Some(bytes) = binary_bytes() {
             perf.record("launcher.binary_bytes", bytes);
@@ -117,7 +120,20 @@ impl Perf {
         self.saved = Instant::now();
     }
 
+    /// Fills hardware and conditions once, on the first `report()` (which runs at save or
+    /// benchmark time), not on the UI thread as the window opens.
+    fn ensure_conditions(&mut self) {
+        if self.filled {
+            return;
+        }
+        self.filled = true;
+        self.report.hardware = rust_minecraft_bench::Hardware::detect();
+        self.report.conditions.power = rust_minecraft_bench::power_source().map(str::to_owned);
+        self.report.conditions.load_avg_1m = rust_minecraft_bench::load_average();
+    }
+
     pub fn report(&mut self) -> &Report {
+        self.ensure_conditions();
         for (name, values) in &self.values {
             self.report.metric(name, values);
         }

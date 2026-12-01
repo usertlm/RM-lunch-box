@@ -22,6 +22,10 @@ upload = ["dep:ureq"]
 # The "I'm playing" ping and reading the live count (`live`), for the game and the launcher.
 live = ["dep:ureq"]
 
+[target.'cfg(windows)'.dependencies]
+# Native hardware probes (power, RAM) instead of spawning PowerShell (system.rs).
+windows-sys = { version = "0.61", features = ["Win32_System_Power", "Win32_System_SystemInformation"] }
+
 [[test]]
 name = "consent_gating"
 required-features = ["upload"]
