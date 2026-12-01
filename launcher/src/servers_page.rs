@@ -56,26 +56,6 @@ pub(super) enum Tab {
     Backups,
 }
 
-const TABS: [(Tab, &str); 4] = [
-    (Tab::Overview, "Overview"),
-    (Tab::Players, "Players"),
-    (Tab::Settings, "Settings"),
-    (Tab::Backups, "Backups"),
-];
-
-const MODES: [(&str, &str); 3] = [
-    ("survival", "Survival"),
-    ("creative", "Creative"),
-    ("adventure", "Adventure"),
-];
-
-const DIFFICULTIES: [(&str, &str); 4] = [
-    ("peaceful", "Peaceful"),
-    ("easy", "Easy"),
-    ("normal", "Normal"),
-    ("hard", "Hard"),
-];
-
 /// What the background work reports.
 pub(super) enum Event {
     Polled {
@@ -714,9 +694,10 @@ impl Launcher {
         let tx = self.servers.tx.clone();
         self.servers.log.push_back(format!("> {line}"));
         self.servers.console_scroll.handle.scroll_to_bottom();
+        let not_running = self.settings.lang.tr("servers.not-running").to_string();
         std::thread::spawn(move || {
             let result = servers::Api::open(&dir)
-                .ok_or_else(|| "The server isn't running.".to_string())
+                .ok_or(not_running)
                 .and_then(|a| a.command(&line));
             if let Err(e) = result {
                 let _ = tx.send(Event::Failed(e));
@@ -730,7 +711,7 @@ impl Launcher {
         };
         STARTED_HERE.lock().unwrap().push(dir.clone());
         self.servers.restart_needed.clear();
-        self.server_job("Starting", move |log| {
+        self.server_job(self.settings.lang.tr("servers.starting"), move |log| {
             log("A new world takes a minute the first time".into());
             servers::run_streamed(&dir, &["start"], log).map(|_| String::new())
         });
@@ -748,11 +729,11 @@ impl Launcher {
             }
             Fix::Prepare => match self.selected().cloned() {
                 Some(tag) if backend::is_prepared(&tag) => {
-                    self.server_job("Copying the game files", move |log| {
+                    let ready = self.settings.lang.tr("servers.prepared").to_string();
+                    let label = self.settings.lang.tr("servers.copying-files");
+                    self.server_job(label, move |log| {
                         log(format!("Copying the game files prepared for RustMinecraft {tag}"));
-                        servers::set_up(&tag)
-                            .map(|_| "The game files are ready. Press Start again.".to_string())
-                            .map_err(Problem::plain)
+                        servers::set_up(&tag).map(|_| ready).map_err(Problem::plain)
                     });
                 }
                 _ => {
@@ -789,7 +770,7 @@ impl Launcher {
         self.servers.focus_soon = Some(Field::Name);
         let worlds = servers::player_worlds();
         let name = if self.servers.list.is_empty() {
-            "My server".to_string()
+            self.settings.lang.tr("servers.my-server").to_string()
         } else {
             format!("Server {}", self.servers.list.len() + 1)
         };
@@ -843,7 +824,7 @@ impl Launcher {
         let name = self.servers.value(Field::Name).trim().to_string();
         let spec = NewServer {
             name: if name.is_empty() {
-                "My server".into()
+                self.settings.lang.tr("servers.my-server").into()
             } else {
                 name
             },
@@ -1009,7 +990,7 @@ impl Launcher {
                 let motd = self.servers.value(Field::Motd).trim().to_string();
                 if motd.is_empty() {
                     self.servers.problem =
-                        Some(Problem::plain("Type the line players see under the name."));
+                        Some(Problem::plain(self.settings.lang.tr("servers.motd-missing")));
                 } else {
                     self.set_setting("server.motd", motd);
                 }
@@ -1026,7 +1007,7 @@ impl Launcher {
             _ => {
                 self.servers.invalid = Some((
                     Field::Port,
-                    "Use a number from 1024 to 65535 (25565 is Minecraft's own).",
+                    self.settings.lang.tr("servers.port-invalid"),
                 ))
             }
         }
@@ -1039,7 +1020,7 @@ impl Launcher {
         if !valid {
             self.servers.invalid = Some((
                 Field::AddPlayer,
-                "A Minecraft name has 3 to 16 letters, digits or underscores.",
+                self.settings.lang.tr("servers.name-invalid"),
             ));
             return;
         }
@@ -1125,9 +1106,8 @@ impl Launcher {
             self.servers.open = None;
         }
         let header = page_header(
-            "Servers",
-            "Host a world for your friends on this computer. Create one, press Start, and give them \
-             the address.",
+            self.settings.lang.tr("servers.title"),
+            self.settings.lang.tr("servers.tagline"),
             &t,
         );
         let actions = div()
@@ -1135,7 +1115,13 @@ impl Launcher {
             .items_center()
             .gap(px(8.))
             .child(
-                button("server-create", "Create a server", Kind::Primary, &t).on_click(
+                button(
+                    "server-create",
+                    self.settings.lang.tr("servers.create"),
+                    Kind::Primary,
+                    &t,
+                )
+                .on_click(
                     cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.open_create(cx);
                         cx.notify();
@@ -1143,7 +1129,12 @@ impl Launcher {
                 ),
             )
             .child({
-                let b = button("server-add", "Add a server folder…", Kind::Ghost, &t);
+                let b = button(
+                    "server-add",
+                    self.settings.lang.tr("servers.add-folder"),
+                    Kind::Ghost,
+                    &t,
+                );
                 if self.servers.creating {
                     disabled(b)
                 } else {
@@ -1169,8 +1160,7 @@ impl Launcher {
         }
         if self.servers.list.is_empty() {
             return page.child(centered(
-                "No server yet. Create one: it takes a few seconds, and with the defaults (tick \
-                 the EULA, press Create) you get a friends-only survival world.",
+                self.settings.lang.tr("servers.empty"),
                 &t,
             ));
         }
@@ -1200,7 +1190,7 @@ impl Launcher {
                 Some(
                     button(
                         SharedString::from(format!("server-open-{i}")),
-                        "Open",
+                        self.settings.lang.tr("servers.open"),
                         Kind::Secondary,
                         &t,
                     )
@@ -1221,7 +1211,7 @@ impl Launcher {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Add".into()),
+            prompt: Some(self.settings.lang.tr("servers.add").into()),
         });
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(mut paths))) = paths.await {
@@ -1242,7 +1232,8 @@ impl Launcher {
         let name = dir
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "Server".into());
+            .unwrap_or_else(|| self.settings.lang.tr("servers.fallback-name").into());
+        let install_first = self.settings.lang.tr("servers.install-version").to_string();
         let tag = self.selected().cloned();
         let tx = self.servers.tx.clone();
         self.servers.creating = true;
@@ -1250,8 +1241,8 @@ impl Launcher {
         std::thread::spawn(move || {
             let result = (|| {
                 if servers::program().is_none() {
-                    let tag =
-                        tag.ok_or_else(|| Problem::plain("Install a RustMinecraft version first."))?;
+                    let tag = tag
+                        .ok_or_else(|| Problem::plain(install_first.clone()))?;
                     servers::set_up(&tag).map_err(Problem::plain)?;
                 }
                 if !dir.join("server.toml").is_file() {
@@ -1271,9 +1262,9 @@ impl Launcher {
         if let Some(fix) = p.fix {
             let label = match &fix {
                 Fix::UsePort(port) => format!("Use port {port}"),
-                Fix::Prepare => "Prepare the game files".into(),
-                Fix::AgreeEula => "I agree to the EULA".into(),
-                Fix::ShowLog => "Open the logs".into(),
+                Fix::Prepare => self.settings.lang.tr("servers.prepare").to_string(),
+                Fix::AgreeEula => self.settings.lang.tr("servers.eula-agree").to_string(),
+                Fix::ShowLog => self.settings.lang.tr("servers.show-log").to_string(),
             };
             n = n.child(
                 button("problem-fix", label, Kind::Secondary, &t)
@@ -1285,7 +1276,13 @@ impl Launcher {
             );
         }
         n.child(
-            button("problem-dismiss", "Dismiss", Kind::Ghost, &t).on_click(cx.listener(
+            button(
+                "problem-dismiss",
+                self.settings.lang.tr("servers.dismiss"),
+                Kind::Ghost,
+                &t,
+            )
+            .on_click(cx.listener(
                 |this, _: &ClickEvent, _, cx| {
                     this.servers.problem = None;
                     cx.notify();
@@ -1310,7 +1307,7 @@ impl Launcher {
         if self.servers.list.len() > 1 || self.servers.create.is_none() {
             top = top.child(
                 div().flex().child(
-                    caps("← All servers")
+                    caps(self.settings.lang.tr("servers.all"))
                         .id("servers-back")
                         .text_color(t.muted)
                         .cursor_pointer()
@@ -1367,7 +1364,11 @@ impl Launcher {
         let idle = busy.is_none();
         let start = big(button(
             "server-start",
-            if running { "Stop" } else { "Start" },
+            if running {
+                self.settings.lang.tr("servers.stop")
+            } else {
+                self.settings.lang.tr("servers.start")
+            },
             if running {
                 Kind::Secondary
             } else {
@@ -1379,7 +1380,7 @@ impl Launcher {
             disabled(start)
         } else if running {
             start.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.server_command("Stopping", vec!["stop".into()]);
+                this.server_command(this.settings.lang.tr("servers.stopping"), vec!["stop".into()]);
                 cx.notify();
             }))
         } else {
@@ -1388,17 +1389,27 @@ impl Launcher {
                 cx.notify();
             }))
         };
-        let restart = big(button("server-restart", "Restart", Kind::Secondary, &t));
+        let restart = big(button(
+            "server-restart",
+            self.settings.lang.tr("servers.restart"),
+            Kind::Secondary,
+            &t,
+        ));
         let restart = if idle && running {
             restart.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.servers.restart_needed.clear();
-                this.server_command("Restarting", vec!["restart".into()]);
+                this.server_command(this.settings.lang.tr("servers.restarting"), vec!["restart".into()]);
                 cx.notify();
             }))
         } else {
             disabled(restart)
         };
-        let panel = button("server-panel", "Open the web panel", Kind::Ghost, &t);
+        let panel = button(
+            "server-panel",
+            self.settings.lang.tr("servers.web-panel"),
+            Kind::Ghost,
+            &t,
+        );
         let panel = if running {
             let d = dir.to_path_buf();
             panel.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -1422,8 +1433,13 @@ impl Launcher {
             .child(restart)
             .child(panel)
             .child(
-                button("server-folder", "Open the folder", Kind::Ghost, &t)
-                    .on_click(move |_, _, cx| cx.open_with_system(&folder)),
+                button(
+                    "server-folder",
+                    self.settings.lang.tr("servers.open-folder"),
+                    Kind::Ghost,
+                    &t,
+                )
+                .on_click(move |_, _, cx| cx.open_with_system(&folder)),
             );
 
         let mut page = div()
@@ -1490,12 +1506,17 @@ impl Launcher {
                             .child(format!("Saved. Restart to apply: {}.", names.join(", "))),
                     )
                     .child({
-                        let b =
-                            button("restart-apply", "Restart now", Kind::Secondary, &t).bg(t.plate);
+                        let b = button(
+                            "restart-apply",
+                            self.settings.lang.tr("servers.restart-now"),
+                            Kind::Secondary,
+                            &t,
+                        )
+                        .bg(t.plate);
                         if idle {
                             b.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                                 this.servers.restart_needed.clear();
-                                this.server_command("Restarting", vec!["restart".into()]);
+                                this.server_command(this.settings.lang.tr("servers.restarting"), vec!["restart".into()]);
                                 cx.notify();
                             }))
                         } else {
@@ -1506,9 +1527,15 @@ impl Launcher {
         }
         page = page.child(self.stats(&status));
         let this = cx.entity().downgrade();
+        let tabs: [(Tab, &'static str); 4] = [
+            (Tab::Overview, self.settings.lang.tr("servers.tab.overview")),
+            (Tab::Players, self.settings.lang.tr("servers.tab.players")),
+            (Tab::Settings, self.settings.lang.tr("servers.tab.settings")),
+            (Tab::Backups, self.settings.lang.tr("servers.tab.backups")),
+        ];
         page = page.child(div().flex().child(segments(
             "server-tabs",
-            &TABS,
+            &tabs,
             self.servers.tab,
             &t,
             move |tab, _, cx| {
@@ -1555,28 +1582,28 @@ impl Launcher {
                 } else {
                     dash()
                 },
-                "Players online",
+                self.settings.lang.tr("servers.stat.players"),
             ))
             .child(tile(
                 status
                     .tps
                     .filter(|_| on)
                     .map_or_else(dash, |v| format!("{v:.1}")),
-                "TPS · 20 is full speed",
+                self.settings.lang.tr("servers.stat.tps"),
             ))
             .child(tile(
                 status
                     .mspt
                     .filter(|_| on)
                     .map_or_else(dash, |v| format!("{v:.1} ms")),
-                "MSPT · tick time",
+                self.settings.lang.tr("servers.stat.mspt"),
             ))
             .child(tile(
                 status
                     .ram_bytes
                     .filter(|_| on)
                     .map_or_else(dash, |b| format!("{:.2} GB", b as f64 / 1e9)),
-                "RAM",
+                self.settings.lang.tr("servers.stat.ram"),
             ))
     }
 
@@ -1603,7 +1630,7 @@ impl Launcher {
             .flex_col()
             .gap(px(10.))
             .p(px(20.))
-            .child(caps("Address on this network").text_color(t.muted))
+            .child(caps(self.settings.lang.tr("servers.address")).text_color(t.muted))
             .child(
                 div()
                     .flex()
@@ -1618,7 +1645,11 @@ impl Launcher {
                     .child(
                         button(
                             "address-copy",
-                            if copied { "Copied" } else { "Copy" },
+                            if copied {
+                                self.settings.lang.tr("servers.copied")
+                            } else {
+                                self.settings.lang.tr("servers.copy")
+                            },
                             Kind::Secondary,
                             &t,
                         )
@@ -1633,7 +1664,7 @@ impl Launcher {
                     ),
             )
             .child(text(theme::CAPTION).text_color(t.ink_soft).child(
-                "Friends on the same Wi-Fi: Multiplayer, Add Server, then paste this address.",
+                self.settings.lang.tr("servers.address-hint"),
             ))
             .child(text(theme::CAPTION).text_color(t.muted).child(format!(
                 "Friends elsewhere can't reach it as it is: use Tailscale (free, nothing to change \
@@ -1658,7 +1689,7 @@ impl Launcher {
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(caps("Online now").text_color(t.muted))
+                    .child(caps(self.settings.lang.tr("servers.online-now")).text_color(t.muted))
                     .child(row),
             );
         }
@@ -1691,9 +1722,9 @@ impl Launcher {
             .text_color(t.ink_soft)
             .when(empty, |d| {
                 d.child(div().text_color(t.muted).child(if running {
-                    "Waiting for the server's log…"
+                    self.settings.lang.tr("servers.console-waiting")
                 } else {
-                    "The server's log shows here while it runs."
+                    self.settings.lang.tr("servers.console-stopped")
                 }))
             })
             .children(lines);
@@ -1701,7 +1732,7 @@ impl Launcher {
         let input = if running {
             self.field(
                 Field::Command,
-                "Type a command: say Hello, time set day, gamemode creative Alex…",
+                self.settings.lang.tr("servers.command-placeholder"),
                 520.,
                 cx,
             )
@@ -1719,7 +1750,7 @@ impl Launcher {
                 .items_center()
                 .text_size(px(theme::CAPTION.px))
                 .text_color(t.muted)
-                .child("Start the server to type commands")
+                .child(self.settings.lang.tr("servers.console-start"))
                 .into_any_element()
         };
         plate(&t)
@@ -1734,7 +1765,7 @@ impl Launcher {
                     .px(px(20.))
                     .border_b_1()
                     .border_color(t.rule)
-                    .child(caps("Console").text_color(t.muted)),
+                    .child(caps(self.settings.lang.tr("servers.console")).text_color(t.muted)),
             )
             .child(log)
             .child(
@@ -1771,27 +1802,27 @@ impl Launcher {
                 .child(self.small(
                     SharedString::from(format!("online-op-{i}")),
                     if op {
-                        "Remove operator"
+                        self.settings.lang.tr("servers.deop")
                     } else {
-                        "Make operator"
+                        self.settings.lang.tr("servers.op")
                     },
                     idle,
                     cx,
                     move |this| {
                         let verb = if op { "deop" } else { "op" };
-                        this.server_command("Changing operators", vec![verb.into(), n1.clone()]);
+                        this.server_command(this.settings.lang.tr("servers.changing-ops"), vec![verb.into(), n1.clone()]);
                     },
                 ))
                 .child(self.small(
                     SharedString::from(format!("online-kick-{i}")),
-                    "Kick",
+                    self.settings.lang.tr("servers.kick"),
                     running,
                     cx,
                     move |this| this.api_command(format!("kick {n2}")),
                 ))
                 .child(self.small(
                     SharedString::from(format!("online-ban-{i}")),
-                    "Ban",
+                    self.settings.lang.tr("servers.ban"),
                     running,
                     cx,
                     move |this| this.api_command(format!("ban {n3}")),
@@ -1799,7 +1830,7 @@ impl Launcher {
             let ping = p.ping.map(|ms| format!("{ms} ms ping"));
             let about = match (op, ping) {
                 (true, Some(ping)) => Some(format!("Operator · {ping}")),
-                (true, None) => Some("Operator".to_string()),
+                (true, None) => Some(self.settings.lang.tr("servers.operator").to_string()),
                 (false, ping) => ping,
             };
             online = online.child(
@@ -1839,9 +1870,9 @@ impl Launcher {
                     text(theme::UI)
                         .text_color(t.muted)
                         .child(if running {
-                            "Nobody is playing right now."
+                            self.settings.lang.tr("servers.nobody")
                         } else {
-                            "The server is stopped."
+                            self.settings.lang.tr("servers.stopped")
                         })
                         .into_any_element()
                 } else {
@@ -1865,9 +1896,19 @@ impl Launcher {
             .flex()
             .items_center()
             .gap(px(8.))
-            .child(self.field(Field::AddPlayer, "A player's name", 240., cx))
+            .child(self.field(
+                Field::AddPlayer,
+                self.settings.lang.tr("servers.player-placeholder"),
+                240.,
+                cx,
+            ))
             .child({
-                let b = button("player-add", "Let in", Kind::Secondary, &t);
+                let b = button(
+                    "player-add",
+                    self.settings.lang.tr("servers.let-in"),
+                    Kind::Secondary,
+                    &t,
+                );
                 if idle {
                     b.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.add_player();
@@ -1891,26 +1932,26 @@ impl Launcher {
             let mut actions = div().flex().gap(px(2.)).child(self.small(
                 SharedString::from(format!("allowed-op-{i}")),
                 if op {
-                    "Remove operator"
+                    self.settings.lang.tr("servers.deop")
                 } else {
-                    "Make operator"
+                    self.settings.lang.tr("servers.op")
                 },
                 idle,
                 cx,
                 move |this| {
                     let verb = if op { "deop" } else { "op" };
-                    this.server_command("Changing operators", vec![verb.into(), n1.clone()]);
+                    this.server_command(this.settings.lang.tr("servers.changing-ops"), vec![verb.into(), n1.clone()]);
                 },
             ));
             if listed {
                 actions = actions.child(self.small(
                     SharedString::from(format!("allowed-remove-{i}")),
-                    "Remove",
+                    self.settings.lang.tr("servers.remove"),
                     idle,
                     cx,
                     move |this| {
                         this.server_command(
-                            "Updating the list",
+                            this.settings.lang.tr("servers.updating-list"),
                             vec!["whitelist".into(), "remove".into(), n2.clone()],
                         );
                     },
@@ -1922,8 +1963,8 @@ impl Launcher {
                 self.head(&uuid, 24.)
             };
             let about = match (op, listed) {
-                (true, true) => Some("Operator: can run every command"),
-                (true, false) => Some("Operator (not on the list: can join anyway)"),
+                (true, true) => Some(self.settings.lang.tr("servers.operator-full")),
+                (true, false) => Some(self.settings.lang.tr("servers.operator-offlist")),
                 _ => None,
             };
             allowed = allowed.child(
@@ -1954,7 +1995,7 @@ impl Launcher {
                 .flex()
                 .flex_col()
                 .gap(px(14.))
-                .child(text(theme::HEADING).text_color(t.ink).child("Who may join"))
+                .child(text(theme::HEADING).text_color(t.ink).child(self.settings.lang.tr("servers.who-may-join")))
                 .child(
                     div()
                         .flex()
@@ -1965,12 +2006,12 @@ impl Launcher {
                             div()
                                 .flex()
                                 .flex_col()
-                                .child(text(theme::UI).text_color(t.ink).child("Friends only"))
+                                .child(text(theme::UI).text_color(t.ink).child(self.settings.lang.tr("servers.friends-only")))
                                 .child(text(theme::CAPTION).text_color(t.muted).child(
                                     if friends_only {
-                                        "On: only the players below can join."
+                                        self.settings.lang.tr("servers.friends-only-on")
                                     } else {
-                                        "Off: anyone who has the address can join."
+                                        self.settings.lang.tr("servers.friends-only-off")
                                     },
                                 )),
                         ),
@@ -1995,7 +2036,7 @@ impl Launcher {
                     Some(
                         self.small(
                             SharedString::from(format!("unban-{i}")),
-                            "Unban",
+                            self.settings.lang.tr("servers.unban"),
                             running,
                             cx,
                             move |this| this.api_command(format!("pardon {n}")),
@@ -2010,12 +2051,12 @@ impl Launcher {
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(text(theme::HEADING).text_color(t.ink).child("Banned"))
+                    .child(text(theme::HEADING).text_color(t.ink).child(self.settings.lang.tr("servers.banned")))
                     .when(!running, |d| {
                         d.child(
                             text(theme::CAPTION)
                                 .text_color(t.muted)
-                                .child("Start the server to unban someone."),
+                                .child(self.settings.lang.tr("servers.unban-hint")),
                         )
                     })
                     .child(list),
@@ -2136,10 +2177,9 @@ impl Launcher {
         if self.servers.config.is_none() {
             return div().child(centered(
                 if self.older_horizon() {
-                    "This server's RustMinecraft is too old to show its settings here. Update it on \
-                     the Backups tab, then they appear."
+                    self.settings.lang.tr("servers.settings-old")
                 } else {
-                    "Reading the settings…"
+                    self.settings.lang.tr("servers.settings-reading")
                 },
                 &t,
             ));
@@ -2154,8 +2194,9 @@ impl Launcher {
         {
             *self.servers.text(Field::Port) = self.servers.shown("server", "port");
         }
+        let save_label = self.settings.lang.tr("servers.save");
         let save = |id: &'static str, f: Field, cx: &mut Context<Self>| {
-            button(id, "Save", Kind::Secondary, &t).on_click(cx.listener(
+            button(id, save_label, Kind::Secondary, &t).on_click(cx.listener(
                 move |this, _: &ClickEvent, _, cx| {
                     this.field_enter(f);
                     cx.notify();
@@ -2165,7 +2206,12 @@ impl Launcher {
         let motd = div()
             .flex()
             .gap(px(8.))
-            .child(self.field(Field::Motd, "A Minecraft Server", 260., cx))
+            .child(self.field(
+                Field::Motd,
+                self.settings.lang.tr("servers.motd-placeholder"),
+                260.,
+                cx,
+            ))
             .child(save("motd-save", Field::Motd, cx))
             .into_any_element();
         let port = div()
@@ -2196,62 +2242,73 @@ impl Launcher {
             }))
             .into_any_element();
         let live = if running {
-            "Applies at once."
+            self.settings.lang.tr("servers.applies-now")
         } else {
-            "Used from the next start."
+            self.settings.lang.tr("servers.applies-next")
         };
         let later = if running {
-            "Saved now, used after a restart."
+            self.settings.lang.tr("servers.saved-later")
         } else {
-            "Used from the next start."
+            self.settings.lang.tr("servers.applies-next")
         };
+        let modes: [(&'static str, &'static str); 3] = [
+            ("survival", self.settings.lang.tr("servers.mode.survival")),
+            ("creative", self.settings.lang.tr("servers.mode.creative")),
+            ("adventure", self.settings.lang.tr("servers.mode.adventure")),
+        ];
+        let difficulties: [(&'static str, &'static str); 4] = [
+            ("peaceful", self.settings.lang.tr("servers.difficulty.peaceful")),
+            ("easy", self.settings.lang.tr("servers.difficulty.easy")),
+            ("normal", self.settings.lang.tr("servers.difficulty.normal")),
+            ("hard", self.settings.lang.tr("servers.difficulty.hard")),
+        ];
         let form = div()
             .flex()
             .flex_col()
             .border_t_1()
             .border_color(t.rule)
             .child(self.setting_row(
-                "Message in the server list",
+                self.settings.lang.tr("servers.motd"),
                 format!("What players see under the server's name (the MOTD). {later}"),
                 motd,
             ))
             .child(self.setting_row(
-                "Game mode",
+                self.settings.lang.tr("servers.game-mode"),
                 format!("For players who join for the first time. {live}"),
-                self.choice("set-mode", "world.game_mode", &MODES, cx),
+                self.choice("set-mode", "world.game_mode", &modes, cx),
             ))
             .child(self.setting_row(
-                "Difficulty",
+                self.settings.lang.tr("servers.difficulty"),
                 live.into(),
-                self.choice("set-difficulty", "world.difficulty", &DIFFICULTIES, cx),
+                self.choice("set-difficulty", "world.difficulty", &difficulties, cx),
             ))
             .child(self.setting_row(
-                "Players can hurt each other (PvP)",
+                self.settings.lang.tr("servers.pvp"),
                 if running {
-                    "A rule of the world. Applies at once.".into()
+                    self.settings.lang.tr("servers.pvp-now").to_string()
                 } else {
-                    "A rule of the world: start the server to change it.".into()
+                    self.settings.lang.tr("servers.pvp-start").to_string()
                 },
                 pvp,
             ))
             .child(self.setting_row(
-                "Most players at once",
+                self.settings.lang.tr("servers.max-players"),
                 format!("Operators can always join. {later}"),
                 self.stepper("server.max_players", 1..=100, cx),
             ))
             .child(self.setting_row(
-                "View distance",
+                self.settings.lang.tr("servers.view-distance"),
                 format!("How far players see, in chunks (2 to 32). Lower is lighter. {later}"),
                 self.stepper("server.view_distance", 2..=32, cx),
             ))
             .child(self.setting_row(
-                "Simulation distance",
+                self.settings.lang.tr("servers.sim-distance"),
                 format!("How far from players crops grow and mobs move, in chunks. {later}"),
                 self.stepper("server.simulation_distance", 2..=32, cx),
             ))
             .child(
                 self.setting_row_checked(
-                    "Port",
+                    self.settings.lang.tr("servers.port"),
                     format!(
                     "1024 to 65535. Friends type it after the address unless it's 25565. {later}"
                 ),
@@ -2262,7 +2319,7 @@ impl Launcher {
                 ),
             )
             .child(self.setting_row(
-                "Check Minecraft accounts",
+                self.settings.lang.tr("servers.check-accounts"),
                 if accounts {
                     format!("On: players must own Minecraft and sign in with Microsoft. {later}")
                 } else {
@@ -2276,8 +2333,7 @@ impl Launcher {
             .flex_col()
             .gap(px(12.))
             .child(text(theme::CAPTION).text_color(t.muted).child(
-                "Changes save as you make them. Those the game can't take while it runs wait for \
-                 a restart, and the page says so.",
+                self.settings.lang.tr("servers.settings-note"),
             ))
             .child(form)
     }
@@ -2291,9 +2347,9 @@ impl Launcher {
             toggle.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 this.server_command(
                     if on {
-                        "Turning off running in the background"
+                        this.settings.lang.tr("servers.background-off-action")
                     } else {
-                        "Setting it to run in the background"
+                        this.settings.lang.tr("servers.background-on-action")
                     },
                     vec![
                         "service".into(),
@@ -2306,13 +2362,11 @@ impl Launcher {
             disabled(toggle)
         };
         self.setting_row(
-            "Run in the background and at login",
+            self.settings.lang.tr("servers.background"),
             if on {
-                "On: starts when you log in to this computer, keeps running when the launcher \
-                 closes, and comes back by itself if the computer restarts."
-                    .into()
+                self.settings.lang.tr("servers.background-on").to_string()
             } else {
-                "Off: the server stops when you close the launcher.".into()
+                self.settings.lang.tr("servers.background-off").to_string()
             },
             toggle.into_any_element(),
         )
@@ -2349,7 +2403,12 @@ impl Launcher {
         };
         let control = match available {
             Some(tag) => {
-                let b = button("update-now", "Update now", Kind::Primary, &t);
+                let b = button(
+                    "update-now",
+                    self.settings.lang.tr("servers.update-now"),
+                    Kind::Primary,
+                    &t,
+                );
                 if idle {
                     b.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.servers.update = None;
@@ -2368,15 +2427,26 @@ impl Launcher {
                 }
             }
             None if self.servers.checking => {
-                disabled(button("update-check", "Checking…", Kind::Secondary, &t))
+                disabled(button(
+                    "update-check",
+                    self.settings.lang.tr("servers.checking"),
+                    Kind::Secondary,
+                    &t,
+                ))
             }
             None if !idle => disabled(button(
                 "update-check",
-                "Check for updates",
+                self.settings.lang.tr("servers.check-updates"),
                 Kind::Secondary,
                 &t,
             )),
-            None => button("update-check", "Check for updates", Kind::Secondary, &t).on_click(
+            None => button(
+                "update-check",
+                self.settings.lang.tr("servers.check-updates"),
+                Kind::Secondary,
+                &t,
+            )
+            .on_click(
                 cx.listener(|this, _: &ClickEvent, _, cx| {
                     if let Some(dir) = this.servers.open.clone() {
                         this.servers.checking = true;
@@ -2399,13 +2469,15 @@ impl Launcher {
             .flex_col()
             .border_t_1()
             .border_color(t.rule)
-            .child(self.setting_row("This server's RustMinecraft", about, control.into_any_element()));
+            .child(self.setting_row(
+                self.settings.lang.tr("servers.rustmc"),
+                about,
+                control.into_any_element(),
+            ));
         if self.servers.setting("updates", "keep").is_some() {
             rows = rows.child(self.setting_row(
-                "Older versions kept",
-                "Downloaded versions kept besides the one in use and the one an update can go back \
-                 to."
-                    .into(),
+                self.settings.lang.tr("servers.keep-versions"),
+                self.settings.lang.tr("servers.keep-versions.desc").to_string(),
                 self.stepper("updates.keep", 0..=5, cx),
             ));
         }
@@ -2413,7 +2485,7 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(text(theme::HEADING).text_color(t.ink).child("Updates"))
+            .child(text(theme::HEADING).text_color(t.ink).child(self.settings.lang.tr("servers.updates")))
             .child(rows)
     }
 
@@ -2430,10 +2502,15 @@ impl Launcher {
         let auto = !every.is_empty() && every != "0";
         let keep = self.servers.shown("backups", "keep");
         let now = {
-            let b = button("backup-now", "Back up now", Kind::Primary, &t);
+            let b = button(
+                "backup-now",
+                self.settings.lang.tr("servers.backup-now"),
+                Kind::Primary,
+                &t,
+            );
             if idle {
                 b.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.server_command("Backing up", vec!["backup".into()]);
+                    this.server_command(this.settings.lang.tr("servers.backing-up"), vec!["backup".into()]);
                     cx.notify();
                 }))
             } else {
@@ -2458,9 +2535,9 @@ impl Launcher {
             let restore = button(
                 SharedString::from(format!("restore-{i}")),
                 if confirming {
-                    "Replace the world"
+                    self.settings.lang.tr("servers.replace-world")
                 } else {
-                    "Restore"
+                    self.settings.lang.tr("servers.restore")
                 },
                 if confirming {
                     Kind::Primary
@@ -2475,7 +2552,7 @@ impl Launcher {
                         this.servers.confirm_restore = None;
                         if let Some(dir) = this.servers.open.clone() {
                             let (name, restored) = (name.clone(), restored.clone());
-                            this.server_job("Restoring", move |log| {
+                            this.server_job(this.settings.lang.tr("servers.restoring"), move |log| {
                                 servers::run_streamed(&dir, &["restore", &name, "--yes"], log)
                                     .map(|_| restored)
                             });
@@ -2491,7 +2568,13 @@ impl Launcher {
             let mut right = div().flex().items_center().gap(px(8.));
             if confirming {
                 right = right.child(
-                    button("restore-cancel", "Cancel", Kind::Ghost, &t).on_click(cx.listener(
+                    button(
+                        "restore-cancel",
+                        self.settings.lang.tr("servers.cancel"),
+                        Kind::Ghost,
+                        &t,
+                    )
+                    .on_click(cx.listener(
                         |this, _: &ClickEvent, _, cx| {
                             this.servers.confirm_restore = None;
                             cx.notify();
@@ -2518,17 +2601,16 @@ impl Launcher {
                 text(theme::CAPTION)
                     .text_color(t.muted)
                     .child(if status.running() {
-                        "Players stay online: the world is saved, then zipped."
+                        self.settings.lang.tr("servers.backup-running")
                     } else {
-                        "Zips the world and the server's settings into its backups folder."
+                        self.settings.lang.tr("servers.backup-stopped")
                     }),
             ),
         );
         if self.older_horizon() {
             return tab
                 .child(text(theme::UI).text_color(t.muted).child(
-                    "This server's RustMinecraft is too old to list its backups here: they're in its \
-                     backups folder. Update it below.",
+                    self.settings.lang.tr("servers.backups-old"),
                 ))
                 .child(self.updates_section(status, cx));
         }
@@ -2545,7 +2627,7 @@ impl Launcher {
                         .child(
                             text(theme::UI)
                                 .text_color(t.ink)
-                                .child("Back up automatically"),
+                                .child(self.settings.lang.tr("servers.auto-backup")),
                         )
                         .child(text(theme::CAPTION).text_color(t.muted).child(if auto {
                             format!(
@@ -2553,21 +2635,18 @@ impl Launcher {
                                      {keep}. Backups you make yourself are never deleted."
                             )
                         } else {
-                            "Off: only the backups you make.".to_string()
+                            self.settings.lang.tr("servers.auto-backup-off").to_string()
                         })),
                 ),
         );
         if self.servers.confirm_restore.is_some() {
             tab = tab.child(notice(
-                "Restoring replaces the world with this backup. The world as it is now isn't \
-                 deleted: it's moved into the backups folder. A running server stops and starts \
-                 again with the restored world."
-                    .into(),
+                self.settings.lang.tr("servers.restore-note").to_string(),
                 &t,
             ));
         }
         tab = if self.servers.backups.is_empty() {
-            tab.child(text(theme::UI).text_color(t.muted).child("No backup yet."))
+            tab.child(text(theme::UI).text_color(t.muted).child(self.settings.lang.tr("servers.no-backup")))
         } else {
             tab.child(list)
         };
@@ -2606,7 +2685,10 @@ impl Launcher {
         };
         let world_kind = segments(
             "create-world",
-            &[("new", "New world"), ("copy", "Copy one of my worlds")],
+            &[
+                ("new", self.settings.lang.tr("servers.new-world")),
+                ("copy", self.settings.lang.tr("servers.copy-world")),
+            ],
             if new_world { "new" } else { "copy" },
             &t,
             pick(|c, v| c.new_world = v == "new"),
@@ -2614,7 +2696,7 @@ impl Launcher {
         let world_detail = if new_world {
             self.field(
                 Field::Seed,
-                "Seed (optional: leave empty for a random world)",
+                self.settings.lang.tr("servers.seed-placeholder"),
                 400.,
                 cx,
             )
@@ -2622,7 +2704,7 @@ impl Launcher {
         } else if worlds.is_empty() {
             text(theme::CAPTION)
                 .text_color(t.muted)
-                .child("You have no single-player world yet: play one first, or choose New world.")
+                .child(self.settings.lang.tr("servers.no-world"))
                 .into_any_element()
         } else {
             let mut list = div().flex().flex_col().gap(px(2.));
@@ -2665,14 +2747,25 @@ impl Launcher {
                 .child(
                     text(theme::CAPTION)
                         .text_color(t.muted)
-                        .child("The server gets a copy: your single-player world stays as it is."),
+                        .child(self.settings.lang.tr("servers.copy-note")),
                 )
                 .into_any_element()
         };
-        let modes = segments("create-mode", &MODES, mode, &t, pick(|c, v| c.mode = v));
+        let mode_options: [(&'static str, &'static str); 3] = [
+            ("survival", self.settings.lang.tr("servers.mode.survival")),
+            ("creative", self.settings.lang.tr("servers.mode.creative")),
+            ("adventure", self.settings.lang.tr("servers.mode.adventure")),
+        ];
+        let difficulty_options: [(&'static str, &'static str); 4] = [
+            ("peaceful", self.settings.lang.tr("servers.difficulty.peaceful")),
+            ("easy", self.settings.lang.tr("servers.difficulty.easy")),
+            ("normal", self.settings.lang.tr("servers.difficulty.normal")),
+            ("hard", self.settings.lang.tr("servers.difficulty.hard")),
+        ];
+        let modes = segments("create-mode", &mode_options, mode, &t, pick(|c, v| c.mode = v));
         let difficulties = segments(
             "create-difficulty",
-            &DIFFICULTIES,
+            &difficulty_options,
             difficulty,
             &t,
             pick(|c, v| c.difficulty = v),
@@ -2680,8 +2773,8 @@ impl Launcher {
         let who = segments(
             "create-who",
             &[
-                ("friends", "Friends only"),
-                ("anyone", "Anyone with the address"),
+                ("friends", self.settings.lang.tr("servers.friends-only")),
+                ("anyone", self.settings.lang.tr("servers.anyone")),
             ],
             if friends_only { "friends" } else { "anyone" },
             &t,
@@ -2752,11 +2845,10 @@ impl Launcher {
                     .child(
                         text(theme::UI)
                             .text_color(t.ink)
-                            .child("Check Minecraft accounts"),
+                            .child(self.settings.lang.tr("servers.check-accounts")),
                     )
                     .child(text(theme::CAPTION).text_color(t.muted).child(
-                        "Only if every player signs in with Microsoft. Leave it off for RustMinecraft \
-                         players without an account: Friends only keeps strangers out.",
+                        self.settings.lang.tr("servers.check-accounts.desc"),
                     )),
             );
         let eula_line = div()
@@ -2775,7 +2867,7 @@ impl Launcher {
             .child(
                 text(theme::UI)
                     .text_color(if eula_missing { t.danger } else { t.ink })
-                    .child("I agree to the Minecraft EULA"),
+                    .child(self.settings.lang.tr("servers.eula")),
             )
             .child(
                 div()
@@ -2784,7 +2876,7 @@ impl Launcher {
                     .text_color(t.accent)
                     .cursor_pointer()
                     .hover(|s| s.opacity(0.8))
-                    .child("Read it")
+                    .child(self.settings.lang.tr("servers.eula-read"))
                     .on_click(|_, _, cx| cx.open_url(servers::EULA_URL)),
             );
         let body = div()
@@ -2797,23 +2889,27 @@ impl Launcher {
             .pt(px(28.))
             .pb(px(20.))
             .overflow_y_scroll()
-            .child(caps("New server").text_color(t.muted))
+            .child(caps(self.settings.lang.tr("servers.new-server")).text_color(t.muted))
             .child(
                 text(theme::HEADING)
                     .text_color(t.ink)
-                    .child("Create a server"),
+                    .child(self.settings.lang.tr("servers.create")),
             )
             .child(text(theme::CAPTION).text_color(t.muted).child(
-                "Everything has a default: tick the EULA and Create makes a friends-only survival \
-                 world. You can change all of it later.",
+                self.settings.lang.tr("servers.create-hint"),
             ))
             .child(row(
-                "Name",
-                self.field(Field::Name, "My server", 400., cx)
-                    .into_any_element(),
+                self.settings.lang.tr("servers.name"),
+                self.field(
+                    Field::Name,
+                    self.settings.lang.tr("servers.my-server"),
+                    400.,
+                    cx,
+                )
+                .into_any_element(),
             ))
             .child(row(
-                "World",
+                self.settings.lang.tr("servers.world"),
                 div()
                     .flex()
                     .flex_col()
@@ -2823,16 +2919,19 @@ impl Launcher {
                     .into_any_element(),
             ))
             .child(row(
-                "Game mode",
+                self.settings.lang.tr("servers.game-mode"),
                 div().flex().child(modes).into_any_element(),
             ))
             .child(row(
-                "Difficulty",
+                self.settings.lang.tr("servers.difficulty"),
                 div().flex().child(difficulties).into_any_element(),
             ))
-            .child(row("Most players at once", players.into_any_element()))
             .child(row(
-                "Who can join",
+                self.settings.lang.tr("servers.max-players"),
+                players.into_any_element(),
+            ))
+            .child(row(
+                self.settings.lang.tr("servers.who-can-join"),
                 div()
                     .flex()
                     .flex_col()
@@ -2841,12 +2940,12 @@ impl Launcher {
                     .when(friends_only, |d| {
                         d.child(self.field(
                             Field::Players,
-                            "Players allowed in, separated by commas (you first)",
+                            self.settings.lang.tr("servers.players-placeholder"),
                             480.,
                             cx,
                         ))
                         .child(text(theme::CAPTION).text_color(t.muted).child(
-                            "The first one becomes an operator. Add more later on the Players tab.",
+                            self.settings.lang.tr("servers.players-hint"),
                         ))
                     })
                     .child(accounts)
@@ -2882,7 +2981,13 @@ impl Launcher {
             );
             if let Some(fix @ Fix::Prepare) = p.fix.clone() {
                 foot = foot.child(
-                    button("create-fix", "Prepare the game files", Kind::Secondary, &t).on_click(
+                    button(
+                        "create-fix",
+                        self.settings.lang.tr("servers.prepare"),
+                        Kind::Secondary,
+                        &t,
+                    )
+                    .on_click(
                         cx.listener(move |this, _: &ClickEvent, _, cx| {
                             this.fix(fix.clone(), cx);
                             cx.notify();
@@ -2895,11 +3000,21 @@ impl Launcher {
                 text(theme::CAPTION)
                     .flex_1()
                     .text_color(t.danger)
-                    .child("Tick the EULA box to create the server."),
+                    .child(self.settings.lang.tr("servers.eula-missing")),
             );
         }
-        let cancel = button("create-cancel", "Cancel", Kind::Secondary, &t);
-        let create = button("create-go", "Create", Kind::Primary, &t);
+        let cancel = button(
+            "create-cancel",
+            self.settings.lang.tr("servers.cancel"),
+            Kind::Secondary,
+            &t,
+        );
+        let create = button(
+            "create-go",
+            self.settings.lang.tr("servers.create-button"),
+            Kind::Primary,
+            &t,
+        );
         foot = if creating {
             foot.child(disabled(cancel)).child(disabled(create))
         } else {

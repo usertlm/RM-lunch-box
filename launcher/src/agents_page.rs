@@ -29,13 +29,13 @@ impl Launcher {
             }));
         index_row(
             n,
-            "No AI",
+            self.settings.lang.tr("agents.no-ai"),
             Some(
                 div()
                     .child(if on {
-                        "On: every AI feature is hidden and off. The game opens no control socket, and rust-minecraft-ctl and the MCP servers refuse."
+                        self.settings.lang.tr("agents.no-ai-on")
                     } else {
-                        "Hides and turns off every AI feature: agent control of the launcher and the game, rust-minecraft-ctl and the MCP servers."
+                        self.settings.lang.tr("agents.no-ai-off")
                     })
                     .into_any_element(),
             ),
@@ -72,7 +72,11 @@ impl Launcher {
             let copied = self.agents.copied == Some(id);
             button(
                 id,
-                if copied { "Copied" } else { "Copy" },
+                if copied {
+                    self.settings.lang.tr("agents.copied")
+                } else {
+                    self.settings.lang.tr("agents.copy")
+                },
                 Kind::Secondary,
                 &t,
             )
@@ -101,9 +105,11 @@ impl Launcher {
             .p(px(24.))
             .text_size(px(theme::UI.px))
             .line_height(px(21.))
-            .child(text(theme::HEADING).text_color(t.ink).child("Connect an AI agent"))
+            .child(text(theme::HEADING).text_color(t.ink).child(
+                self.settings.lang.tr("agents.connect"),
+            ))
             .child(div().max_w(px(640.)).text_color(t.muted).child(
-                "Your own agent (Claude Code, Codex, Cursor or any MCP client) can drive the launcher and the game it starts, with the same commands as the terminal. It runs on your computer and talks to RustMinecraft there; it asks before deleting anything.",
+                self.settings.lang.tr("agents.intro"),
             ))
             .child(picker);
         if let Some((program, args)) = client.add.clone() {
@@ -112,7 +118,11 @@ impl Launcher {
             let busy = self.agents.busy;
             let add = button(
                 "agent-add",
-                if busy { "Running…".to_owned() } else { label },
+                if busy {
+                    self.settings.lang.tr("agents.running").to_owned()
+                } else {
+                    label
+                },
                 Kind::Primary,
                 &t,
             )
@@ -157,7 +167,13 @@ impl Launcher {
             )))
             .child(code(&client.config))
             .child(div().flex().gap(px(8.)).child(copy("agent-copy-config", client.config.clone(), cx)).child(
-                button("agent-test", "Test the connection", Kind::Secondary, &t).on_click(cx.listener(
+                button(
+                    "agent-test",
+                    self.settings.lang.tr("agents.test"),
+                    Kind::Secondary,
+                    &t,
+                )
+                .on_click(cx.listener(
                     |this, _: &ClickEvent, _, cx| {
                         if this.agents.busy {
                             return;
@@ -198,7 +214,7 @@ impl Launcher {
                     .text_color(t.accent)
                     .cursor_pointer()
                     .hover(|s| s.opacity(0.8))
-                    .child("What an agent can do, and the commands")
+                    .child(self.settings.lang.tr("agents.docs"))
                     .on_click(|_, _, cx| cx.open_url(backend::AGENT_DOCS_URL)),
             ),
         )

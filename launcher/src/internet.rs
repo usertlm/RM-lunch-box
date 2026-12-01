@@ -165,7 +165,7 @@ impl Launcher {
         let token = self.servers.value(Field::Token).trim().to_string();
         if !token.starts_with("tskey-") {
             self.internet.message = Some(Err(
-                "Paste the access token Tailscale showed (it begins with tskey-).".into(),
+                self.settings.lang.tr("internet.paste-token").into(),
             ));
             return;
         }
@@ -174,7 +174,7 @@ impl Launcher {
         self.internet.message = match account::store().set(tailscale::TOKEN_KEY, &token) {
             Ok(()) if account::store().persistent() => None,
             Ok(()) => Some(Ok(
-                "No keychain here: the token is kept until the launcher closes.".into(),
+                self.settings.lang.tr("internet.token-temp").into(),
             )),
             Err(e) => Some(Err(e)),
         };
@@ -190,9 +190,7 @@ impl Launcher {
         i.policy = None;
         i.fresh = None;
         i.message = Some(Ok(
-            "The access token is forgotten. Delete it in Tailscale's admin \
-                             console too (Settings, Keys) if you won't use it again."
-                .into(),
+            self.settings.lang.tr("internet.token-forgotten").into(),
         ));
     }
 
@@ -206,7 +204,7 @@ impl Launcher {
         }
         let email = self.servers.value(Field::Email).trim().to_string();
         if !email.is_empty() && !email.contains('@') {
-            i.message = Some(Err("That isn't an email address.".into()));
+            i.message = Some(Err(self.settings.lang.tr("internet.not-email").into()));
             return;
         }
         i.busy = true;
@@ -261,7 +259,11 @@ impl Launcher {
             .is_some_and(|(what, at)| what == &text && at.elapsed() < Duration::from_secs(2));
         button(
             id,
-            if copied { "Copied" } else { "Copy" },
+            if copied {
+                self.settings.lang.tr("internet.copied")
+            } else {
+                self.settings.lang.tr("internet.copy")
+            },
             kind,
             &self.theme,
         )
@@ -280,28 +282,38 @@ impl Launcher {
             .flex_col()
             .gap(px(12.))
             .p(px(20.))
-            .child(caps("Friends over the internet · Tailscale").text_color(t.muted));
+            .child(caps(self.settings.lang.tr("internet.title")).text_color(t.muted));
         let line = |s: String| text(theme::CAPTION).text_color(t.muted).child(s);
-        let check = button("ts-check", "Check again", Kind::Ghost, &t).on_click(cx.listener(
+        let check = button(
+            "ts-check",
+            self.settings.lang.tr("internet.check-again"),
+            Kind::Ghost,
+            &t,
+        )
+        .on_click(cx.listener(
             |this, _: &ClickEvent, _, cx| {
                 this.internet_refresh();
                 cx.notify();
             },
         ));
         match self.internet.state.clone() {
-            None => return panel.child(line("Looking for Tailscale…".into())),
+            None => return panel.child(line(self.settings.lang.tr("internet.looking").into())),
             Some(State::Missing) => {
                 return panel
                     .child(text(theme::UI).text_color(t.ink).child(
-                        "Tailscale lets friends anywhere join without opening your router to the \
-                         internet. It's free: install it, sign in, then invite them here.",
+                        self.settings.lang.tr("internet.missing-desc"),
                     ))
                     .child(
                         div()
                             .flex()
                             .gap(px(8.))
                             .child(
-                                button("ts-install", "Install Tailscale", Kind::Secondary, &t)
+                                button(
+                                    "ts-install",
+                                    self.settings.lang.tr("internet.install-tailscale"),
+                                    Kind::Secondary,
+                                    &t,
+                                )
                                     .bg(t.plate)
                                     .on_click(|_, _, cx| cx.open_url(tailscale::install_url())),
                             )
@@ -309,7 +321,12 @@ impl Launcher {
                     );
             }
             Some(State::Off(why)) => {
-                let open = button("ts-open", "Open Tailscale", Kind::Secondary, &t)
+                let open = button(
+                    "ts-open",
+                    self.settings.lang.tr("internet.open-tailscale"),
+                    Kind::Secondary,
+                    &t,
+                )
                     .bg(t.plate)
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         if let Err(e) = tailscale::open_app() {
@@ -321,14 +338,19 @@ impl Launcher {
                 panel =
                     panel
                         .child(text(theme::UI).text_color(t.ink).child(
-                            "Tailscale is installed but not running. Open it and switch it on.",
+                            self.settings.lang.tr("internet.not-running"),
                         ))
                         .when(!why.is_empty(), |d| d.child(line(why)))
                         .child(div().flex().gap(px(8.)).child(open).child(check));
                 return self.internet_message(panel);
             }
             Some(State::SignedOut { auth_url }) => {
-                let sign_in = button("ts-login", "Sign in to Tailscale", Kind::Secondary, &t)
+                let sign_in = button(
+                    "ts-login",
+                    self.settings.lang.tr("internet.sign-in"),
+                    Kind::Secondary,
+                    &t,
+                )
                     .bg(t.plate)
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         match &auth_url {
@@ -344,8 +366,7 @@ impl Launcher {
                     }));
                 panel = panel
                     .child(text(theme::UI).text_color(t.ink).child(
-                        "Tailscale is installed. Sign in with your own account in Tailscale \
-                         (RustMinecraft never sees it), then come back here.",
+                        self.settings.lang.tr("internet.sign-in-desc"),
                     ))
                     .when(cfg!(target_os = "linux"), |d| {
                         d.child(line(format!(
@@ -386,9 +407,7 @@ impl Launcher {
             )));
         } else {
             where_ = where_.child(line(
-                "Friends type it in Multiplayer, Add Server, once this computer is shared with \
-                 them and Tailscale runs on theirs."
-                    .into(),
+                self.settings.lang.tr("internet.type-address").into(),
             ));
         }
         panel = panel.child(where_);
@@ -400,13 +419,13 @@ impl Launcher {
                 .flex()
                 .flex_col()
                 .gap(px(10.))
-                .child(text(theme::UI).text_color(t.ink).child("Invite a friend"))
+                .child(text(theme::UI).text_color(t.ink).child(
+                    self.settings.lang.tr("internet.invite-friend"),
+                ))
                 .child(self.invite_section(&ip, port, cx)),
         );
         panel = panel.child(line(
-            "RustMinecraft never turns on Funnel: the server isn't put on the public internet, only \
-             shared with the people you invite."
-                .into(),
+            self.settings.lang.tr("internet.no-funnel").into(),
         ));
         self.internet_message(panel)
     }
@@ -424,6 +443,7 @@ impl Launcher {
 
     fn invite_section(&mut self, ip: &str, port: u16, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
+        let email_placeholder = self.settings.lang.tr("internet.email-optional");
         let line = |s: String| text(theme::CAPTION).text_color(t.muted).child(s);
         let link = |id: &'static str, label: &'static str, url: &'static str| {
             button(id, label, Kind::Ghost, &t).on_click(move |_, _, cx| cx.open_url(url))
@@ -431,18 +451,20 @@ impl Launcher {
         let token = self.internet.token();
         if token.is_none() {
             let mut d = div().flex().flex_col().gap(px(10.)).child(line(
-                "Share this computer with a friend: they get it in their own Tailscale, and \
-                 nothing else of yours. Do it in Tailscale's admin console (Machines, this \
-                 computer, Share), or here with an access token you make there."
-                    .into(),
+                self.settings.lang.tr("internet.share-desc").into(),
             ));
             let machines = link(
                 "ts-console",
-                "Open the admin console",
+                self.settings.lang.tr("internet.open-console"),
                 "https://login.tailscale.com/admin/machines",
             );
             if self.internet.asking_token {
-                let save = button("ts-token-save", "Save", Kind::Secondary, &t)
+                let save = button(
+                    "ts-token-save",
+                    self.settings.lang.tr("internet.save"),
+                    Kind::Secondary,
+                    &t,
+                )
                     .bg(t.plate)
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.save_token();
@@ -456,16 +478,22 @@ impl Launcher {
                             .gap(px(8.))
                             .child(self.field(Field::Token, "tskey-api-…", 300., cx))
                             .child(save)
-                            .child(link("ts-keys", "Make a token", tailscale::KEYS)),
+                            .child(link(
+                                "ts-keys",
+                                self.settings.lang.tr("internet.make-token"),
+                                tailscale::KEYS,
+                            ))
                     )
-                    .child(line(
-                        "Settings, Keys, Generate access token. It's kept in this computer's \
-                         keychain and only sent to Tailscale."
-                            .into(),
-                    ));
+                    .child(line(self.settings.lang.tr("internet.token-help").into()));
             } else {
                 d = d.child(div().flex().gap(px(8.)).child(machines).child(
-                    button("ts-token", "Use an access token…", Kind::Ghost, &t).on_click(
+                    button(
+                        "ts-token",
+                        self.settings.lang.tr("internet.use-token"),
+                        Kind::Ghost,
+                        &t,
+                    )
+                    .on_click(
                         cx.listener(|this, _: &ClickEvent, _, cx| {
                             this.internet.asking_token = true;
                             this.internet.message = None;
@@ -479,7 +507,13 @@ impl Launcher {
 
         // Invite.
         let busy = self.internet.busy;
-        let invite = button("ts-invite", "Make an invitation", Kind::Secondary, &t).bg(t.plate);
+        let invite = button(
+            "ts-invite",
+            self.settings.lang.tr("internet.make-invitation"),
+            Kind::Secondary,
+            &t,
+        )
+        .bg(t.plate);
         let invite = if busy {
             disabled(invite)
         } else {
@@ -497,14 +531,10 @@ impl Launcher {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(self.field(Field::Email, "Their email (optional)", 260., cx))
+                    .child(self.field(Field::Email, email_placeholder, 260., cx))
                     .child(invite),
             )
-            .child(line(
-                "One invitation per friend. With an email Tailscale sends it; without, send them \
-                 the link. They accept it in their own Tailscale account."
-                    .into(),
-            ));
+            .child(line(self.settings.lang.tr("internet.invite-help").into()));
         if let Some(fresh) = self.internet.fresh.clone() {
             d = d.child(
                 div()
@@ -528,15 +558,15 @@ impl Launcher {
                     let who = match (&inv.accepted_by, &inv.email) {
                         (Some(by), _) => format!("Shared with {by}"),
                         (None, Some(email)) => format!("Sent to {email}, not accepted yet"),
-                        (None, None) => "Link not used yet".to_string(),
+                        (None, None) => self.settings.lang.tr("internet.link-unused").to_string(),
                     };
                     let id = inv.id.clone();
                     let withdraw = button(
                         SharedString::from(format!("ts-revoke-{n}")),
                         if inv.accepted {
-                            "Stop sharing"
+                            self.settings.lang.tr("internet.stop-sharing")
                         } else {
-                            "Withdraw"
+                            self.settings.lang.tr("internet.withdraw")
                         },
                         Kind::Ghost,
                         &t,
@@ -547,10 +577,10 @@ impl Launcher {
                         withdraw.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                             let id = id.clone();
                             this.internet.fresh = None;
+                            let said = this.settings.lang.tr("internet.withdrawn").to_string();
                             this.internet_action(move |api| {
                                 api.revoke(&id)?;
-                                Ok("Withdrawn: that friend can't reach this computer any more."
-                                    .into())
+                                Ok(said)
                             });
                             cx.notify();
                         }))
@@ -588,8 +618,7 @@ impl Launcher {
             match reach {
                 Reach::Everything => {
                     safety = safety.child(text(theme::UI).text_color(t.ink).child(
-                        "Friends you share this computer with can reach all of it, not only \
-                         Minecraft (Tailscale's default).",
+                        self.settings.lang.tr("internet.reach-everything"),
                     ));
                     if self.internet.confirm_limit {
                         let new = tailscale::limit_shared(&policy, ip, port);
@@ -604,19 +633,27 @@ impl Launcher {
                                     .flex()
                                     .gap(px(8.))
                                     .child(
-                                        button("ts-limit-go", "Change the access controls", Kind::Primary, &t)
+                                        button(
+                                            "ts-limit-go",
+                                            self.settings.lang.tr("internet.change-acls"),
+                                            Kind::Primary,
+                                            &t,
+                                        )
                                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                                 if let Some(new) = new.clone() {
-                                                    this.change_policy(
-                                                        new,
-                                                        etag.clone(),
-                                                        "Done: friends you share this computer with reach only the Minecraft server.",
-                                                    );
+                                                    let said =
+                                                        this.settings.lang.tr("internet.done-limited");
+                                                    this.change_policy(new, etag.clone(), said);
                                                 }
                                                 cx.notify();
                                             })),
                                     )
-                                    .child(button("ts-limit-cancel", "Cancel", Kind::Ghost, &t).on_click(
+                                    .child(button(
+                                            "ts-limit-cancel",
+                                            self.settings.lang.tr("internet.cancel"),
+                                            Kind::Ghost,
+                                            &t,
+                                        ).on_click(
                                         cx.listener(|this, _: &ClickEvent, _, cx| {
                                             this.internet.confirm_limit = false;
                                             cx.notify();
@@ -624,7 +661,12 @@ impl Launcher {
                                     )),
                             );
                     } else {
-                        let b = button("ts-limit", "Limit them to Minecraft", Kind::Secondary, &t)
+                        let b = button(
+                            "ts-limit",
+                            self.settings.lang.tr("internet.limit-to-minecraft"),
+                            Kind::Secondary,
+                            &t,
+                        )
                             .bg(t.plate);
                         safety = safety.child(div().flex().child(if busy {
                             disabled(b)
@@ -638,7 +680,12 @@ impl Launcher {
                 }
                 Reach::ServerOnly => {
                     let undo = tailscale::unlimit_shared(&policy, ip, port);
-                    let b = button("ts-unlimit", "Remove the limit", Kind::Ghost, &t);
+                    let b = button(
+                        "ts-unlimit",
+                        self.settings.lang.tr("internet.remove-limit"),
+                        Kind::Ghost,
+                        &t,
+                    );
                     safety = safety.child(
                         div()
                             .flex()
@@ -658,11 +705,11 @@ impl Launcher {
                             } else {
                                 b.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                     if let Some(undo) = undo.clone() {
-                                        this.change_policy(
-                                            undo,
-                                            etag.clone(),
-                                            "Tailscale's default access controls are back.",
-                                        );
+                                        let said = this
+                                            .settings
+                                            .lang
+                                            .tr("internet.default-acls-back");
+                                        this.change_policy(undo, etag.clone(), said);
                                     }
                                     cx.notify();
                                 }))
@@ -673,8 +720,7 @@ impl Launcher {
                     let snippet = tailscale::snippet(ip, port);
                     safety = safety
                         .child(text(theme::UI).text_color(t.ink).child(
-                            "Your access controls are your own, so RustMinecraft leaves them alone. To \
-                             keep shared friends to Minecraft, add this rule in the admin console:",
+                            self.settings.lang.tr("internet.custom-acls"),
                         ))
                         .child(
                             div()
@@ -696,14 +742,24 @@ impl Launcher {
                                     Kind::Secondary,
                                     cx,
                                 ))
-                                .child(link("ts-acls", "Open access controls", tailscale::ACCESS)),
+                                .child(link(
+                                    "ts-acls",
+                                    self.settings.lang.tr("internet.open-acls"),
+                                    tailscale::ACCESS,
+                                )),
                         );
                 }
             }
             d = d.child(safety);
         }
         d.child(div().flex().child(
-            button("ts-forget", "Forget the access token", Kind::Ghost, &t).on_click(cx.listener(
+            button(
+                "ts-forget",
+                self.settings.lang.tr("internet.forget-token"),
+                Kind::Ghost,
+                &t,
+            )
+            .on_click(cx.listener(
                 |this, _: &ClickEvent, _, cx| {
                     this.forget_token();
                     cx.notify();

@@ -198,7 +198,10 @@ impl Launcher {
         let t = self.theme;
         let this = cx.entity().downgrade();
         let f = self.mods.browse.filters.clone();
-        let sorts: Vec<(Option<Sort>, &'static str)> = std::iter::once((None, "Best match"))
+        let sorts: Vec<(Option<Sort>, &'static str)> = std::iter::once((
+            None,
+            self.settings.lang.tr("mods.best-match"),
+        ))
             .chain(Sort::ALL.iter().map(|s| (Some(*s), s.label())))
             .collect();
         let sort = segments("mods-sort", &sorts, f.sort, &t, {
@@ -218,9 +221,9 @@ impl Launcher {
         let toggle = button(
             "mods-filters",
             if active > 0 {
-                format!("Filters ({active})")
+                format!("{} ({active})", self.settings.lang.tr("mods.filters"))
             } else {
-                "Filters".to_string()
+                self.settings.lang.tr("mods.filters").to_string()
             },
             if shown { Kind::Secondary } else { Kind::Ghost },
             &t,
@@ -242,7 +245,7 @@ impl Launcher {
             return bar;
         }
         let Some(tags) = self.mods_tags().cloned() else {
-            return bar.child(caps("Loading filters").text_color(t.muted));
+            return bar.child(caps(self.settings.lang.tr("mods.loading-filters")).text_color(t.muted));
         };
         // A chip: on or off, one value of a filter.
         let chip = |id: String, label: String, on: bool| {
@@ -261,7 +264,7 @@ impl Launcher {
                 .gap(px(4.))
                 .child(caps(title).text_color(t.muted).w(px(120.)))
         };
-        let mut loaders = row("Loader");
+        let mut loaders = row(self.settings.lang.tr("mods.loader"));
         for l in &tags.loaders {
             let on = f.loader.as_deref() == Some(l.as_str());
             let value = l.clone();
@@ -273,7 +276,7 @@ impl Launcher {
                 }),
             ));
         }
-        let mut versions = row("Game version");
+        let mut versions = row(self.settings.lang.tr("mods.game-version"));
         if let Some(path) = self.vanilla_icon() {
             versions = versions.child(img(path).size(px(20.)).flex_none());
         }
@@ -288,7 +291,7 @@ impl Launcher {
                 }),
             ));
         }
-        let mut environment = row("Environment");
+        let mut environment = row(self.settings.lang.tr("mods.environment"));
         for e in Environment::ALL {
             let on = f.environment == Some(e);
             environment = environment.child(
@@ -300,7 +303,7 @@ impl Launcher {
                 ),
             );
         }
-        let mut categories = row("Categories");
+        let mut categories = row(self.settings.lang.tr("mods.categories"));
         for c in &tags.categories {
             let on = f.categories.contains(&c.name);
             let value = c.name.clone();
@@ -320,7 +323,13 @@ impl Launcher {
                 ),
             );
         }
-        let clear = button("mods-clear", "Clear filters", Kind::Ghost, &t).on_click(cx.listener(
+        let clear = button(
+            "mods-clear",
+            self.settings.lang.tr("mods.clear-filters"),
+            Kind::Ghost,
+            &t,
+        )
+        .on_click(cx.listener(
             |this, _: &ClickEvent, _, cx| {
                 this.mods_filter(|f| *f = Filters::default());
                 cx.notify();
@@ -355,7 +364,13 @@ impl Launcher {
             Support::Partial(_) => t.warn,
             Support::No(_) => t.muted,
         };
-        let back = button("mods-back", "Back to results", Kind::Ghost, &t).on_click(cx.listener(
+        let back = button(
+            "mods-back",
+            self.settings.lang.tr("mods.back-to-results"),
+            Kind::Ghost,
+            &t,
+        )
+        .on_click(cx.listener(
             |this, _: &ClickEvent, _, cx| {
                 this.mods.browse.open = None;
                 cx.notify();
@@ -388,7 +403,7 @@ impl Launcher {
             && p.support().installable();
         let mut action = div().flex().items_center().gap(px(8.)).child(
             caps(if checking {
-                "Checking"
+                self.settings.lang.tr("mods.checking")
             } else {
                 support.label()
             })
@@ -396,14 +411,14 @@ impl Launcher {
             .text_color(color),
         );
         if busy.as_deref() == Some(p.id.as_str()) {
-            action = action.child(caps("Installing").text_color(t.accent));
+            action = action.child(caps(self.settings.lang.tr("mods.installing")).text_color(t.accent));
         } else if installed {
-            action = action.child(caps("Installed").text_color(t.muted));
+            action = action.child(caps(self.settings.lang.tr("mods.installed")).text_color(t.muted));
         } else if support.installable() && !checking {
             let label = if p.kind == PackKind::Modpack {
-                "Import"
+                self.settings.lang.tr("mods.import")
             } else {
-                "Install"
+                self.settings.lang.tr("mods.install")
             };
             let mut install = button("mods-page-install", label, Kind::Primary, &t);
             if busy.is_some() {
@@ -473,10 +488,10 @@ impl Launcher {
             };
             let mut what = div().flex().gap(px(32.));
             if !c.ports.is_empty() {
-                what = what.child(lines("Ports", &c.ports));
+                what = what.child(lines(self.settings.lang.tr("mods.ports"), &c.ports));
             }
             if !c.skipped.is_empty() {
-                what = what.child(lines("Doesn't port", &c.skipped));
+                what = what.child(lines(self.settings.lang.tr("mods.doesnt-port"), &c.skipped));
             }
             page = page.child(what);
         }
@@ -516,14 +531,17 @@ impl Launcher {
         })));
         let body = match tab {
             Tab::Description => match &details {
-                None => centered("Loading…", &t),
+                None => centered(self.settings.lang.tr("mods.loading"), &t),
                 Some(Err(e)) => notice(e.clone(), &t),
                 Some(Ok(d)) => div().max_w(px(760.)).child(markdown::render(&d.body, &t)),
             },
             Tab::Gallery => match &details {
-                None => centered("Loading…", &t),
+                None => centered(self.settings.lang.tr("mods.loading"), &t),
                 Some(Err(e)) => notice(e.clone(), &t),
-                Some(Ok(d)) if d.gallery.is_empty() => centered("No gallery images.", &t),
+                Some(Ok(d)) if d.gallery.is_empty() => centered(
+                    self.settings.lang.tr("mods.no-gallery-images"),
+                    &t,
+                ),
                 Some(Ok(d)) => {
                     let mut grid = div().flex().flex_wrap().gap(px(16.));
                     for g in &d.gallery {
@@ -551,7 +569,7 @@ impl Launcher {
                 }
             },
             Tab::Versions => match &versions {
-                None => centered("Loading…", &t),
+                None => centered(self.settings.lang.tr("mods.loading"), &t),
                 Some(Err(e)) => notice(e.clone(), &t),
                 Some(Ok(list)) => {
                     let mut rows = div().flex().flex_col();

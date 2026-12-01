@@ -181,14 +181,14 @@ impl Launcher {
             .pt(px(28.))
             .pb(px(20.))
             .overflow_y_scroll()
-            .child(caps("Data collection").text_color(t.muted))
+            .child(caps(self.settings.lang.tr("collection.title")).text_color(t.muted))
             .child(
                 text(theme::HEADING)
                     .text_color(t.ink)
-                    .child("Help make RustMinecraft faster and steadier?"),
+                    .child(self.settings.lang.tr("collection.question")),
             )
             .child(text(theme::UI).text_color(t.muted).child(
-                "RustMinecraft can send a few things to its developers. Each switch is off until you turn it on, and Settings can change it any time.",
+                self.settings.lang.tr("collection.intro"),
             ))
             .child(
                 div()
@@ -207,7 +207,11 @@ impl Launcher {
                     .text_color(t.accent)
                     .cursor_pointer()
                     .hover(|s| s.opacity(0.8))
-                    .child(if viewing { "Hide what would be sent" } else { "View what would be sent" })
+                    .child(if viewing {
+                        self.settings.lang.tr("collection.hide-view")
+                    } else {
+                        self.settings.lang.tr("collection.view-sent")
+                    })
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.toggle_view();
                         cx.notify();
@@ -222,7 +226,13 @@ impl Launcher {
             .px(px(28.))
             .pb(px(28.))
             .child(
-                button("ask-none", "Send nothing", Kind::Secondary, &t).on_click(cx.listener(
+                button(
+                    "ask-none",
+                    self.settings.lang.tr("collection.send-nothing"),
+                    Kind::Secondary,
+                    &t,
+                )
+                .on_click(cx.listener(
                     |this, _: &ClickEvent, _, cx| {
                         this.answer_consent(Choices::NONE);
                         cx.notify();
@@ -230,7 +240,13 @@ impl Launcher {
                 )),
             )
             .child(
-                button("ask-save", "Save choices", Kind::Primary, &t).on_click(cx.listener(
+                button(
+                    "ask-save",
+                    self.settings.lang.tr("collection.save-choices"),
+                    Kind::Primary,
+                    &t,
+                )
+                .on_click(cx.listener(
                     |this, _: &ClickEvent, _, cx| {
                         this.answer_consent(this.collection.draft);
                         cx.notify();
@@ -301,13 +317,13 @@ impl Launcher {
         ));
         let waiting = rust_minecraft_telemetry::outbox::pending(&telemetry::home()).len();
         let id = match consent.install_id.as_str() {
-            "" => "No install ID: nothing has been collected".to_string(),
+            "" => self.settings.lang.tr("collection.no-install-id").to_string(),
             id => format!("Install ID {}…{}", &id[..4], &id[id.len() - 4..]),
         };
         let server = if rust_minecraft_telemetry::endpoint().is_some() {
             format!("{waiting} waiting to be sent")
         } else {
-            "Sending is turned off here (RUST_MINECRAFT_TELEMETRY_URL=off)".into()
+            self.settings.lang.tr("collection.sending-off").into()
         };
         let confirm = self.collection.confirm_delete;
         let actions = div()
@@ -317,9 +333,9 @@ impl Launcher {
                 button(
                     "data-view",
                     if self.collection.view.is_some() {
-                        "Hide"
+                        self.settings.lang.tr("collection.hide")
                     } else {
-                        "View what would be sent"
+                        self.settings.lang.tr("collection.view-sent")
                     },
                     Kind::Ghost,
                     &t,
@@ -333,9 +349,9 @@ impl Launcher {
                 button(
                     "data-delete",
                     if confirm {
-                        "Delete everything?"
+                        self.settings.lang.tr("collection.delete-everything")
                     } else {
-                        "Delete my data"
+                        self.settings.lang.tr("collection.delete-my-data")
                     },
                     Kind::Secondary,
                     &t,
@@ -355,7 +371,7 @@ impl Launcher {
             );
         list = list.child(index_row(
             telemetry::SWITCHES.len() + 2,
-            "Your data",
+            self.settings.lang.tr("collection.your-data"),
             Some(
                 div()
                     .font_family(theme::MONO)
@@ -369,9 +385,11 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap(px(16.))
-            .child(text(theme::HEADING).text_color(t.ink).child("Data collection"))
+            .child(text(theme::HEADING).text_color(t.ink).child(
+                self.settings.lang.tr("collection.title"),
+            ))
             .child(text(theme::UI).max_w(px(600.)).text_color(t.muted).child(
-                "Each switch is off unless you turn it on. What it sends is below it; the privacy page on playhorizon.dev says how long it is kept.",
+                self.settings.lang.tr("collection.settings-desc"),
             ))
             .child(list)
             .child(text(theme::CAPTION).text_color(t.muted).child(telemetry::NEVER))

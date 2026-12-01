@@ -439,7 +439,9 @@ impl Launcher {
             .cursor_text()
             .child(blocks::icon("search", 18., t.muted))
             .child(if m.text.is_empty() && !focused {
-                div().text_color(t.muted).child("Search, then Enter")
+                div()
+                    .text_color(t.muted)
+                    .child(self.settings.lang.tr("mods.search-placeholder"))
             } else {
                 div().text_color(t.ink).child(shown)
             })
@@ -488,11 +490,8 @@ impl Launcher {
             self.mods_search(0);
         }
         let header = page_header(
-            "Mods",
-            "Java mods, modpacks, resource packs and shader packs. RustMinecraft ports what a Java mod \
-             carries (blocks, items, recipes, worldgen) and says before you install what runs. \
-             Each file is checked against its source's checksum before it reaches your game \
-             folder.",
+            self.settings.lang.tr("mods.title"),
+            self.settings.lang.tr("mods.description"),
             &t,
         );
         let this = cx.entity().downgrade();
@@ -522,7 +521,7 @@ impl Launcher {
             .child(
                 text(theme::LABEL)
                     .text_color(t.ink_soft)
-                    .child("Show everything"),
+                    .child(self.settings.lang.tr("mods.show-everything")),
             )
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.mods.everything = !this.mods.everything;
@@ -564,7 +563,11 @@ impl Launcher {
             body = body
                 .child(self.imported_packs(cx))
                 .child(div().h(px(2.)).bg(t.rule))
-                .child(section_title("Browse modpacks", "search", &t));
+                .child(section_title(
+                    self.settings.lang.tr("mods.browse-modpacks"),
+                    "search",
+                    &t,
+                ));
         }
         body = body.child(controls);
         if let Some(list) = self.mods_installed_list(cx) {
@@ -584,7 +587,7 @@ impl Launcher {
                     .flex_col()
                     .gap(px(8.))
                     .p(px(16.))
-                    .child(caps("Installing").text_color(t.accent))
+                    .child(caps(self.settings.lang.tr("mods.installing")).text_color(t.accent))
                     .child(
                         text(theme::CAPTION)
                             .font_family(theme::MONO)
@@ -628,7 +631,7 @@ impl Launcher {
             if let Some(number) = self.mods.updates.get(&key) {
                 let mut update = button(
                     SharedString::from(format!("mods-update-{}", e.project)),
-                    format!("Update to {number}"),
+                    format!("{} {number}", self.settings.lang.tr("mods.update-to")),
                     Kind::Secondary,
                     &t,
                 );
@@ -648,9 +651,9 @@ impl Launcher {
             let remove = button(
                 SharedString::from(format!("mods-remove-{}", e.project)),
                 if confirming {
-                    "Remove for good"
+                    self.settings.lang.tr("mods.remove-for-good")
                 } else {
-                    "Remove"
+                    self.settings.lang.tr("mods.remove")
                 },
                 if confirming {
                     Kind::Secondary
@@ -715,7 +718,7 @@ impl Launcher {
                 .flex()
                 .flex_col()
                 .gap(px(12.))
-                .child(caps("Installed").text_color(t.muted))
+                .child(caps(self.settings.lang.tr("mods.installed")).text_color(t.muted))
                 .child(list),
         )
     }
@@ -730,11 +733,11 @@ impl Launcher {
         }
         if m.results.is_empty() {
             let line = if m.searching || !m.searched {
-                "Searching…"
+                self.settings.lang.tr("mods.searching")
             } else if m.everything {
-                "Nothing found."
+                self.settings.lang.tr("mods.nothing-found")
             } else {
-                "Nothing found that runs in RustMinecraft. Show everything lists the rest."
+                self.settings.lang.tr("mods.nothing-found-runs")
             };
             return centered(line, &t);
         }
@@ -764,7 +767,7 @@ impl Launcher {
                 right = right.child(
                     button(
                         SharedString::from(format!("mods-page-{}", p.id)),
-                        "Page",
+                        self.settings.lang.tr("mods.page"),
                         Kind::Ghost,
                         &t,
                     )
@@ -772,16 +775,17 @@ impl Launcher {
                 );
             }
             if busy == Some(p.id.as_str()) {
-                right = right.child(caps("Installing").text_color(t.accent));
+                right = right.child(caps(self.settings.lang.tr("mods.installing")).text_color(t.accent));
             } else if m.entry(p).is_some() {
-                right = right.child(caps("Installed").text_color(t.muted));
+                right = right.child(caps(self.settings.lang.tr("mods.installed")).text_color(t.muted));
             } else if checking {
-                right = right.child(caps("Checking").text_color(t.muted));
+                right = right
+                    .child(caps(self.settings.lang.tr("mods.checking")).text_color(t.muted));
             } else if support.installable() {
                 let label = if p.kind == PackKind::Modpack {
-                    "Import"
+                    self.settings.lang.tr("mods.import")
                 } else {
-                    "Install"
+                    self.settings.lang.tr("mods.install")
                 };
                 let mut install = button(
                     SharedString::from(format!("mods-install-{}", p.id)),
@@ -842,7 +846,7 @@ impl Launcher {
         }
         let mut out = div().flex().flex_col().child(list);
         if m.more {
-            let mut more = button("mods-more", "More", Kind::Ghost, &t);
+            let mut more = button("mods-more", self.settings.lang.tr("mods.more"), Kind::Ghost, &t);
             if m.searching {
                 more = disabled(more);
             } else {

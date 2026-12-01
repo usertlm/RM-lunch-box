@@ -631,13 +631,7 @@ impl Launcher {
                                 .take()
                                 .and_then(backend::crash_report_since);
                             if error.is_some() && report.is_none() && self.switched_to_dx12() {
-                                self.client_error = Some(
-                                    "RustMinecraft's Vulkan renderer crashed while starting on this \
-                                     graphics card, so the game now uses DirectX 12. Press Play \
-                                     to start it again. Video Settings > Graphics API switches \
-                                     back."
-                                        .into(),
-                                );
+                                self.client_error = Some(self.settings.lang.tr("play.dx12").into());
                             } else if error.is_some() || report.is_some() {
                                 let summary = report
                                     .as_ref()
@@ -760,7 +754,7 @@ impl Launcher {
         self.prepare_log.clear();
         self.prepare_error = None;
         self.prepare_log
-            .push_back("Checking Java and your Minecraft install".into());
+            .push_back(self.settings.lang.tr("play.checking").into());
         let tx = self.tx.clone();
         // The checks may download the server jar, so they run on the thread too.
         std::thread::spawn(move || {
@@ -1498,6 +1492,7 @@ impl Launcher {
     /// launcher's own update, the community links and its version.
     fn sidebar(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = self.theme;
+        let lang = self.settings.lang;
         self.load_packs();
         let heading = |label: &'static str| {
             div()
@@ -1549,7 +1544,7 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap(px(4.))
-            .child(heading("INSTANCES").child(add));
+            .child(heading(lang.tr("sidebar.instances")).child(add));
         // RustMinecraft itself, with a grass block from the player's own prepared files.
         let tag = self.selected().cloned();
         let prepared = tag.as_deref().is_some_and(backend::is_prepared);
@@ -1574,11 +1569,11 @@ impl Launcher {
                         .min_w_0()
                         .child(title("RustMinecraft".into()))
                         .child(sub(if tag.is_none() {
-                            "No version installed"
+                            lang.tr("sidebar.no-version")
                         } else if prepared {
-                            "Vanilla · ready"
+                            lang.tr("sidebar.vanilla-ready")
                         } else {
-                            "Needs preparing"
+                            lang.tr("sidebar.needs-preparing")
                         }
                         .into())),
                 )
@@ -1614,7 +1609,7 @@ impl Launcher {
             .map(<[_]>::to_vec)
             .unwrap_or_else(|| self.side_servers.clone());
         if !servers.is_empty() {
-            list = list.child(heading("SERVERS"));
+            list = list.child(heading(lang.tr("sidebar.servers")));
         }
         for e in servers {
             let up = self.servers.is_up(&e.dir);
@@ -1640,7 +1635,7 @@ impl Launcher {
                             .flex_col()
                             .min_w_0()
                             .child(title(e.name.clone()))
-                            .child(sub(if up { "Running" } else { "Stopped" }.into())),
+                            .child(sub(if up { lang.tr("sidebar.running") } else { lang.tr("sidebar.stopped") }.into())),
                     )
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.servers.open = Some(dir.clone());
@@ -1695,7 +1690,7 @@ impl Launcher {
                                 .text_color(t.ink)
                                 .child(format!("Launcher updated to {version}")),
                         )
-                        .child(button("restart", "Restart", Kind::Primary, &t).on_click(
+                        .child(button("restart", lang.tr("sidebar.restart"), Kind::Primary, &t).on_click(
                             cx.listener(|this, _: &ClickEvent, _, cx| {
                                 this.self_update = SelfUpdate::Failed(backend::restart());
                                 cx.notify();
@@ -1716,7 +1711,7 @@ impl Launcher {
         if !self.links.website.is_empty() {
             foot = foot.child(link(
                 "website",
-                "Website",
+                lang.tr("sidebar.website"),
                 "globe",
                 self.links.website.clone(),
             ));
@@ -1746,10 +1741,11 @@ impl Launcher {
 
     fn picker(&self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
+        let lang = self.settings.lang;
         let label = self
             .selected()
             .cloned()
-            .unwrap_or_else(|| "No version".into());
+            .unwrap_or_else(|| lang.tr("picker.no-version").into());
         // A block as tall as Play: "VERSION" over the tag, and a chevron.
         let mut wrap = div().relative().child(
             keyboard(div().id("picker"), &t)
@@ -1774,7 +1770,7 @@ impl Launcher {
                         .child(
                             blocks::pixel(11., FontWeight::MEDIUM)
                                 .text_color(t.muted)
-                                .child("VERSION"),
+                                .child(lang.tr("picker.version")),
                         )
                         .child(
                             div()
@@ -1843,7 +1839,7 @@ impl Launcher {
                     .text_color(t.muted)
                     .cursor_pointer()
                     .hover(move |s| s.bg(t.plate_soft).text_color(t.ink))
-                    .child("Manage versions")
+                    .child(lang.tr("picker.manage"))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.go(Page::Versions);
                         this.picker_open = false;
@@ -1867,11 +1863,11 @@ impl Launcher {
                 .pt(px(28.))
                 .child(page_header(
                     lang.tr("play"),
-                    "Start the game, or run a server for others to join.",
+                    lang.tr("play.subtitle"),
                     &t,
                 ))
-                .child(centered("No version installed yet.", &t).child(
-                    button("go-versions", "Choose a version", Kind::Secondary, &t).on_click(
+                .child(centered(lang.tr("play.no-version"), &t).child(
+                    button("go-versions", lang.tr("play.choose-version"), Kind::Secondary, &t).on_click(
                         cx.listener(|this, _: &ClickEvent, _, cx| {
                             this.go(Page::Versions);
                             cx.notify();
@@ -1917,7 +1913,7 @@ impl Launcher {
             .items_center()
             .justify_between()
             .child(
-                button("host", "Host a server", Kind::Ghost, &t).on_click(cx.listener(
+                button("host", lang.tr("play.host-server"), Kind::Ghost, &t).on_click(cx.listener(
                     |this, _: &ClickEvent, _, cx| {
                         this.go(Page::Servers);
                         cx.notify();
@@ -1934,13 +1930,13 @@ impl Launcher {
             );
 
         let resources_value = if self.preparing {
-            "Preparing…".to_string()
+            lang.tr("play.preparing").to_string()
         } else {
             backend::resources_summary(prepared, !silent, &version)
         };
         let mut prepare = button(
             "prepare",
-            if prepared { "Prepare again" } else { "Prepare" },
+            if prepared { lang.tr("play.prepare-again") } else { lang.tr("play.prepare") },
             if prepared && !silent {
                 Kind::Ghost
             } else {
@@ -1959,7 +1955,7 @@ impl Launcher {
         let minecraft = self.settings.minecraft_dir.as_deref().map_or_else(
             || {
                 div()
-                    .child("Not found. Choose the folder where your launcher keeps Minecraft.")
+                    .child(lang.tr("play.minecraft-not-found"))
                     .into_any_element()
             },
             |p| {
@@ -1972,20 +1968,20 @@ impl Launcher {
         let mut rows = div()
             .flex()
             .flex_col()
-            .child(section_title("Ready to play", "check", &t).mb(px(12.)))
+            .child(section_title(lang.tr("play.ready-to-play"), "check", &t).mb(px(12.)))
             .child(index_row(
                 1,
-                "Resources",
+                lang.tr("play.resources"),
                 Some(div().child(resources_value).into_any_element()),
                 Some(prepare.into_any_element()),
                 &t,
             ))
             .child(index_row(
                 2,
-                "Minecraft folder",
+                lang.tr("play.minecraft-folder"),
                 Some(minecraft),
                 Some(
-                    button("choose-mc", "Choose…", Kind::Ghost, &t)
+                    button("choose-mc", lang.tr("play.choose"), Kind::Ghost, &t)
                         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.choose_folder(cx)))
                         .into_any_element(),
                 ),
@@ -1998,14 +1994,14 @@ impl Launcher {
             if self.accounts.selected().is_none() && account::client_id().is_some() {
                 rows = rows.child(index_row(
                     4,
-                    "Playing offline",
+                    lang.tr("play.playing-offline"),
                     Some(
                         div()
-                            .child("Online servers need a Microsoft account.")
+                            .child(lang.tr("play.offline-desc"))
                             .into_any_element(),
                     ),
                     Some(
-                        button("accounts", "Accounts…", Kind::Ghost, &t)
+                        button("accounts", lang.tr("play.accounts"), Kind::Ghost, &t)
                             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                                 this.go(Page::Settings);
                                 cx.notify();
@@ -2079,7 +2075,7 @@ impl Launcher {
                     .child(
                         text(theme::CAPTION)
                             .text_color(t.muted)
-                            .child("The first preparation takes a few minutes."),
+                            .child(lang.tr("play.first-prepare")),
                     ),
             );
         }
@@ -2099,12 +2095,13 @@ impl Launcher {
     /// "RustMinecraft crashed": the report and the logs, and where to report it.
     fn crash_notice(&self, crash: Crash, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
+        let lang = self.settings.lang;
         let mut actions = div().flex().flex_wrap().gap(px(8.)).mt(px(8.));
         if let Some(report) = crash.report.clone() {
             let open = report.clone();
             actions = actions
                 .child(
-                    button("crash-open", "Open report", Kind::Secondary, &t)
+                    button("crash-open", lang.tr("crash.open-report"), Kind::Secondary, &t)
                         .bg(t.plate)
                         .on_click(move |_, _, cx| cx.open_with_system(&open)),
                 )
@@ -2112,9 +2109,9 @@ impl Launcher {
                     button(
                         "crash-copy",
                         if crash.copied {
-                            "Copied"
+                            lang.tr("crash.copied")
                         } else {
-                            "Copy report"
+                            lang.tr("crash.copy-report")
                         },
                         Kind::Secondary,
                         &t,
@@ -2134,7 +2131,7 @@ impl Launcher {
                 );
         }
         actions = actions.child(
-            button("crash-logs", "Open logs folder", Kind::Secondary, &t)
+            button("crash-logs", lang.tr("crash.open-logs"), Kind::Secondary, &t)
                 .bg(t.plate)
                 .on_click(|_, _, cx| {
                     let dir = backend::logs_dir();
@@ -2145,13 +2142,13 @@ impl Launcher {
         let discord = self.links.discord.clone();
         if !discord.is_empty() {
             actions = actions.child(
-                button("crash-discord", "Report on Discord", Kind::Secondary, &t)
+                button("crash-discord", lang.tr("crash.report-discord"), Kind::Secondary, &t)
                     .bg(t.plate)
                     .on_click(move |_, _, cx| cx.open_url(&discord)),
             );
         }
         actions = actions.child(
-            button("crash-dismiss", "Dismiss", Kind::Ghost, &t).on_click(cx.listener(
+            button("crash-dismiss", lang.tr("crash.dismiss"), Kind::Ghost, &t).on_click(cx.listener(
                 |this, _: &ClickEvent, _, cx| {
                     this.crash = None;
                     cx.notify();
@@ -2159,9 +2156,9 @@ impl Launcher {
             )),
         );
         let help = if crash.report.is_some() {
-            "When you report it on Discord, attach the crash report file (or paste it with Copy report) and say what you were doing."
+            lang.tr("crash.help-report")
         } else {
-            "The game ended without a crash report. When you report it on Discord, attach latest.log from the logs folder and say what you were doing."
+            lang.tr("crash.help-no-report")
         };
         let mut body = div()
             .flex_1()
@@ -2172,7 +2169,7 @@ impl Launcher {
             .child(
                 text(theme::HEADING)
                     .text_color(t.ink)
-                    .child("RustMinecraft crashed"),
+                    .child(lang.tr("crash.title")),
             );
         if !crash.summary.is_empty() {
             body = body.child(div().text_color(t.ink_soft).child(crash.summary));
@@ -2212,6 +2209,7 @@ impl Launcher {
     /// The Play page's focal point: what will start, and a line from its notes.
     fn hero(&self, tag: &str, version: &str, prepared: bool, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
+        let lang = self.settings.lang;
         let summary = match &self.releases {
             Load::Ready(list) => list
                 .iter()
@@ -2248,7 +2246,7 @@ impl Launcher {
                             .child(caps(format!("Minecraft {version}")).text_color(t.ink_soft))
                             .child(div().size(px(4.)).bg(t.muted))
                             .child(
-                                caps(if prepared { "Ready" } else { "Needs preparing" })
+                                caps(if prepared { lang.tr("play.ready") } else { lang.tr("play.needs-preparing") })
                                     .text_color(if prepared { t.success } else { t.warn }),
                             ),
                     )
@@ -2302,7 +2300,7 @@ impl Launcher {
                         .font_weight(FontWeight::MEDIUM)
                         .cursor_pointer()
                         .hover(|s| s.opacity(0.8))
-                        .child("Install")
+                        .child(lang.tr("play.install-update"))
                         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                             this.install_update();
                             cx.notify();
@@ -2340,7 +2338,7 @@ impl Launcher {
                             .font_weight(FontWeight::MEDIUM)
                             .cursor_pointer()
                             .hover(|s| s.opacity(0.8))
-                            .child("Got it")
+                            .child(lang.tr("ping.got-it"))
                             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                                 this.settings.ping_notice_seen = true;
                                 this.settings.save();
@@ -2650,10 +2648,10 @@ impl Launcher {
             }));
         index_row(
             n,
-            "Game arguments",
+            self.settings.lang.tr("game-arguments"),
             Some(
                 div()
-                    .child("Extra arguments for the game, passed through as-is (quotes group a word with spaces). Applies the next time the game starts.")
+                    .child(self.settings.lang.tr("game-arguments.desc"))
                     .into_any_element(),
             ),
             Some(field.into_any_element()),
@@ -2722,10 +2720,10 @@ impl Launcher {
             }));
         index_row(
             n,
-            "CurseForge API key",
+            self.settings.lang.tr("curseforge-key"),
             Some(
                 div()
-                    .child("With a key, CurseForge is a source on the Mods page. Modrinth stays the default; leave this empty for Modrinth only.")
+                    .child(self.settings.lang.tr("curseforge-key.desc"))
                     .into_any_element(),
             ),
             Some(field.into_any_element()),
@@ -2737,6 +2735,7 @@ impl Launcher {
     /// rows are numbered from 01; returns them and how many there are.
     fn account_rows(&mut self, cx: &mut Context<Self>) -> (Div, usize) {
         let t = self.theme;
+        let lang = self.settings.lang;
         let mut rows = div().flex().flex_col();
         let mut n = 0;
         let selected = self.accounts.selected.clone();
@@ -2746,7 +2745,7 @@ impl Launcher {
             let mut actions = div().flex().gap(px(4.));
             if plays {
                 actions = actions.child(
-                    button(format!("offline-{i}"), "Play offline", Kind::Ghost, &t).on_click(
+                    button(format!("offline-{i}"), lang.tr("account.play-offline"), Kind::Ghost, &t).on_click(
                         cx.listener(|this, _: &ClickEvent, _, cx| {
                             this.accounts.selected = None;
                             let _ = this.accounts.save();
@@ -2757,7 +2756,7 @@ impl Launcher {
             } else {
                 let uuid = uuid.clone();
                 actions = actions.child(
-                    button(format!("select-{i}"), "Play as", Kind::Secondary, &t).on_click(
+                    button(format!("select-{i}"), lang.tr("account.play-as"), Kind::Secondary, &t).on_click(
                         cx.listener(move |this, _: &ClickEvent, _, cx| {
                             this.accounts.selected = Some(uuid.clone());
                             let _ = this.accounts.save();
@@ -2767,7 +2766,7 @@ impl Launcher {
                 );
             }
             actions = actions.child(
-                button(format!("sign-out-{i}"), "Sign out", Kind::Ghost, &t).on_click(cx.listener(
+                button(format!("sign-out-{i}"), lang.tr("account.sign-out"), Kind::Ghost, &t).on_click(cx.listener(
                     move |this, _: &ClickEvent, _, cx| {
                         let store = account::store();
                         if let Err(e) = this.accounts.remove(store, &uuid) {
@@ -2785,9 +2784,9 @@ impl Launcher {
                 Some(
                     div()
                         .child(if plays {
-                            "Microsoft account · plays"
+                            lang.tr("account.plays")
                         } else {
-                            "Microsoft account · signed in"
+                            lang.tr("account.signed-in")
                         })
                         .into_any_element(),
                 ),
@@ -2802,7 +2801,7 @@ impl Launcher {
         );
         let detail = match &self.sign_in_state {
             _ if !configured => div().child(account::NOT_CONFIGURED),
-            Some(SignInState::Starting) => div().child("Asking Microsoft…"),
+            Some(SignInState::Starting) => div().child(lang.tr("account.asking")),
             Some(SignInState::Code(code)) => div()
                 .flex()
                 .flex_col()
@@ -2820,9 +2819,9 @@ impl Launcher {
             Some(SignInState::Done(Ok(a))) => div().child(format!("Signed in as {}.", a.name)),
             Some(SignInState::Done(Err(e))) => div().text_color(t.danger).child(e.clone()),
             None if self.accounts.accounts.is_empty() => div().child(
-                "Sign in to play on online servers with your name and skin. Without an account the game plays offline.",
+                lang.tr("account.sign-in-desc"),
             ),
-            None => div().child("Add another account."),
+            None => div().child(lang.tr("account.add-another")),
         };
         let detail = if self.keychain || self.accounts.accounts.is_empty() {
             detail
@@ -2836,7 +2835,7 @@ impl Launcher {
         };
         let action = if !configured {
             // No client ID in this build: the button says what's coming and does nothing.
-            Some(button("sign-in", "Coming soon", Kind::Ghost, &t).into_any_element())
+            Some(button("sign-in", lang.tr("account.coming-soon"), Kind::Ghost, &t).into_any_element())
         } else if let Some(SignInState::Code(code)) = &self.sign_in_state {
             let (uri, user_code) = (code.verification_uri.clone(), code.user_code.clone());
             Some(
@@ -2844,7 +2843,7 @@ impl Launcher {
                     .flex()
                     .gap(px(4.))
                     .child(
-                        button("sign-in-copy", "Copy code", Kind::Secondary, &t).on_click(
+                        button("sign-in-copy", lang.tr("account.copy-code"), Kind::Secondary, &t).on_click(
                             move |_, _, cx| {
                                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(
                                     user_code.clone(),
@@ -2853,11 +2852,11 @@ impl Launcher {
                         ),
                     )
                     .child(
-                        button("sign-in-open", "Open link", Kind::Secondary, &t)
+                        button("sign-in-open", lang.tr("account.open-link"), Kind::Secondary, &t)
                             .on_click(move |_, _, cx| cx.open_url(&uri)),
                     )
                     .child(
-                        button("sign-in-cancel", "Cancel", Kind::Ghost, &t).on_click(cx.listener(
+                        button("sign-in-cancel", lang.tr("account.cancel"), Kind::Ghost, &t).on_click(cx.listener(
                             |this, _: &ClickEvent, _, cx| {
                                 if let Some(s) = this.sign_in.take() {
                                     s.cancel();
@@ -2873,7 +2872,7 @@ impl Launcher {
             None
         } else {
             Some(
-                button("sign-in", "Sign in with Microsoft", Kind::Secondary, &t)
+                button("sign-in", lang.tr("account.sign-in"), Kind::Secondary, &t)
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.sign_in = Some(SignIn::start());
                         this.sign_in_state = Some(SignInState::Starting);
@@ -2884,11 +2883,11 @@ impl Launcher {
         };
         n += 1;
         let title = if !configured {
-            "Microsoft account (coming soon)"
+            lang.tr("account.title-coming-soon")
         } else if self.accounts.accounts.is_empty() {
-            "Microsoft account"
+            lang.tr("account.title")
         } else {
-            "Another account"
+            lang.tr("account.another")
         };
         rows = rows.child(index_row(
             n,
@@ -2904,6 +2903,7 @@ impl Launcher {
     /// into the friend's world (errors show in the game).
     fn join_friend_row(&self, can_play: bool, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
+        let lang = self.settings.lang;
         let focused = self.friend_focused;
         let field = div()
             .id("friend-code")
@@ -2921,7 +2921,7 @@ impl Launcher {
             .text_size(px(12.))
             .cursor_text()
             .child(if self.friend_code.is_empty() && !focused {
-                div().text_color(t.muted).child("Paste an invite code")
+                div().text_color(t.muted).child(lang.tr("play.friend-placeholder"))
             } else {
                 // The end of a long code stays in view while typing.
                 let shown: String = {
@@ -2960,7 +2960,7 @@ impl Launcher {
                 cx.notify();
             }));
         let valid = rust_minecraft_friends::invite::parse(&self.friend_code).is_some();
-        let mut join = button("join-friend", "Join", Kind::Secondary, &t);
+        let mut join = button("join-friend", lang.tr("play.join"), Kind::Secondary, &t);
         if can_play && valid {
             join = join.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.join_friend();
@@ -2971,10 +2971,10 @@ impl Launcher {
         }
         index_row(
             3,
-            "Join a friend",
+            lang.tr("play.join-friend"),
             Some(
                 div()
-                    .child("Paste the code a friend shows when they invite you.")
+                    .child(lang.tr("play.join-friend-desc"))
                     .into_any_element(),
             ),
             Some(
@@ -3003,17 +3003,18 @@ impl Launcher {
 
     fn versions_page(&mut self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
+        let lang = self.settings.lang;
         let header = page_header(
-            "Versions",
-            "Builds from GitHub. Each one installs into its own folder.",
+            lang.tr("versions.title"),
+            lang.tr("versions.subtitle"),
             &t,
         );
         let page = div().flex().flex_col().gap(px(32.)).child(header);
         let releases = match &self.releases {
-            Load::Loading => return page.child(centered("Loading releases…", &t)),
+            Load::Loading => return page.child(centered(lang.tr("versions.loading"), &t)),
             Load::Failed(e) => {
                 return page.child(centered(&format!("Couldn't load releases. {e}"), &t).child(
-                    button("retry", "Try again", Kind::Secondary, &t).on_click(cx.listener(
+                    button("retry", lang.tr("versions.try-again"), Kind::Secondary, &t).on_click(cx.listener(
                         |this, _: &ClickEvent, _, cx| {
                             this.fetch_releases();
                             cx.notify();
@@ -3021,7 +3022,7 @@ impl Launcher {
                     )),
                 ))
             }
-            Load::Ready(r) if r.is_empty() => return page.child(centered("No releases yet.", &t)),
+            Load::Ready(r) if r.is_empty() => return page.child(centered(lang.tr("versions.empty"), &t)),
             Load::Ready(r) => r.clone(),
         };
         // A hundred releases: only the rows near the screen are drawn.
@@ -3075,7 +3076,7 @@ impl Launcher {
                         .gap(px(4.))
                         .when(!selected && !confirming, |d| {
                             d.child(
-                                button(format!("use-{tag}"), "Use", Kind::Ghost, &t).on_click(
+                                button(format!("use-{tag}"), lang.tr("versions.use"), Kind::Ghost, &t).on_click(
                                     cx.listener(move |this, _: &ClickEvent, _, cx| {
                                         this.settings.selected = Some(t1.clone());
                                         this.settings.save();
@@ -3088,9 +3089,9 @@ impl Launcher {
                             button(
                                 format!("remove-{tag}"),
                                 if confirming {
-                                    "Remove for good"
+                                    lang.tr("versions.remove-confirm")
                                 } else {
-                                    "Remove"
+                                    lang.tr("versions.remove")
                                 },
                                 if confirming {
                                     Kind::Secondary
@@ -3115,10 +3116,10 @@ impl Launcher {
                 } else if release.asset.is_none() {
                     text(theme::CAPTION)
                         .text_color(t.muted)
-                        .child("No build for this platform")
+                        .child(lang.tr("versions.no-build"))
                         .into_any_element()
                 } else {
-                    let mut b = button(format!("install-{tag}"), "Install", Kind::Secondary, &t);
+                    let mut b = button(format!("install-{tag}"), lang.tr("versions.install"), Kind::Secondary, &t);
                     if self.installing.is_some() {
                         b = disabled(b);
                     } else {
@@ -3130,9 +3131,9 @@ impl Launcher {
                     b.into_any_element()
                 };
                 let status = if selected {
-                    Some(caps("In use").text_color(t.accent))
+                    Some(caps(lang.tr("versions.in-use")).text_color(t.accent))
                 } else if installed {
-                    Some(caps("Installed").text_color(t.ink_soft))
+                    Some(caps(lang.tr("versions.installed")).text_color(t.ink_soft))
                 } else {
                     None
                 };
@@ -3205,6 +3206,7 @@ impl Launcher {
 
     fn notes_page(&mut self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
+        let lang = self.settings.lang;
         let sponsor = (!self.links.sponsor.is_empty()).then(|| {
             plate(&t)
                 .flex()
@@ -3220,14 +3222,14 @@ impl Launcher {
                         .child(
                             text(theme::HEADING)
                                 .text_color(t.ink)
-                                .child("Support the work below"),
+                                .child(lang.tr("notes.support-title")),
                         )
                         .child(text(theme::UI).text_color(t.muted).child(
-                            "RustMinecraft is built in the open. Sponsors fund the next release.",
+                            lang.tr("notes.support-desc"),
                         )),
                 )
                 .child(
-                    button("sponsor", "Sponsor on GitHub", Kind::Secondary, &t)
+                    button("sponsor", lang.tr("notes.sponsor"), Kind::Secondary, &t)
                         .bg(t.plate)
                         .on_click({
                             let url = self.links.sponsor.clone();
@@ -3240,17 +3242,17 @@ impl Launcher {
             .flex_col()
             .gap(px(32.))
             .child(page_header(
-                "Patch notes",
-                "What changed in each release, newest first.",
+                lang.tr("notes.title"),
+                lang.tr("notes.subtitle"),
                 &t,
             ))
             .children(sponsor);
         let releases = match &self.releases {
-            Load::Loading => return page.child(centered("Loading patch notes…", &t)),
+            Load::Loading => return page.child(centered(lang.tr("notes.loading"), &t)),
             Load::Failed(e) => {
                 return page.child(
                     centered(&format!("Couldn't load patch notes. {e}"), &t).child(
-                        button("retry-notes", "Try again", Kind::Secondary, &t).on_click(
+                        button("retry-notes", lang.tr("notes.try-again"), Kind::Secondary, &t).on_click(
                             cx.listener(|this, _: &ClickEvent, _, cx| {
                                 this.fetch_releases();
                                 cx.notify();
@@ -3309,7 +3311,7 @@ impl Launcher {
                             .child(if release.body.trim().is_empty() {
                                 text(theme::UI)
                                     .text_color(t.muted)
-                                    .child("No notes for this release.")
+                                    .child(lang.tr("notes.empty"))
                                     .into_any_element()
                             } else {
                                 markdown::render(&release.body, &t)

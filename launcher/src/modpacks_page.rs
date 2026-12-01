@@ -64,7 +64,7 @@ impl Launcher {
             files: !folder,
             directories: folder,
             multiple: false,
-            prompt: Some("Import".into()),
+            prompt: Some(self.settings.lang.tr("modpacks.import").into()),
         });
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(mut paths))) = paths.await {
@@ -96,7 +96,7 @@ impl Launcher {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Use these jars".into()),
+            prompt: Some(self.settings.lang.tr("modpacks.use-these-jars").into()),
         });
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(mut paths))) = paths.await {
@@ -156,18 +156,28 @@ impl Launcher {
             .flex_wrap()
             .items_center()
             .gap(px(8.))
-            .child(pick("import-file", "Import a pack file…", false))
-            .child(pick("import-folder", "Import an instance folder…", true))
+            .child(pick(
+                "import-file",
+                self.settings.lang.tr("modpacks.import-file"),
+                false,
+            ))
+            .child(pick(
+                "import-folder",
+                self.settings.lang.tr("modpacks.import-folder"),
+                true,
+            ))
             .child(text(theme::CAPTION).w_full().text_color(t.muted).child(
-                ".mrpack (Modrinth), .zip (CurseForge), or a Prism, MultiMC or CurseForge instance. \
-                 RustMinecraft ports what it can on this computer, from your own downloads, and plays \
-                 the pack as its own profile. Nothing is uploaded or shared.",
+                self.settings.lang.tr("modpacks.import-hint"),
             ));
         let mut page = div()
             .flex()
             .flex_col()
             .gap(px(16.))
-            .child(section_title("Your modpacks", "archive", &t))
+            .child(section_title(
+                self.settings.lang.tr("modpacks.your-modpacks"),
+                "archive",
+                &t,
+            ))
             .child(actions);
         if busy || !self.pack_log.is_empty() {
             page = page.child(self.pack_log_plate(&t));
@@ -179,7 +189,7 @@ impl Launcher {
             return page.child(
                 text(theme::CAPTION)
                     .text_color(t.muted)
-                    .child("No modpack imported yet: import one, or find one below."),
+                    .child(self.settings.lang.tr("modpacks.none-yet")),
             );
         }
         if self.packs.len() > 1 {
@@ -188,9 +198,16 @@ impl Launcher {
                 let open = self.pack_open.as_ref() == Some(&p.slug);
                 let slug = p.slug.clone();
                 let right = if open {
-                    caps("Open").text_color(t.accent).into_any_element()
+                    caps(self.settings.lang.tr("modpacks.open"))
+                        .text_color(t.accent)
+                        .into_any_element()
                 } else {
-                    button(format!("open-{slug}"), "Open", Kind::Ghost, &t)
+                    button(
+                        format!("open-{slug}"),
+                        self.settings.lang.tr("modpacks.open"),
+                        Kind::Ghost,
+                        &t,
+                    )
                         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                             this.pack_open = Some(slug.clone());
                             cx.notify();
@@ -221,7 +238,11 @@ impl Launcher {
             .gap(px(4.))
             .p(px(16.))
             .child(
-                caps(if self.pack_busy { "Working" } else { "Done" })
+                caps(if self.pack_busy {
+                    self.settings.lang.tr("modpacks.working")
+                } else {
+                    self.settings.lang.tr("modpacks.done")
+                })
                     .text_color(if self.pack_busy { t.accent } else { t.muted }),
             )
             .children(self.pack_log.iter().skip(start).map(|line| {
@@ -263,7 +284,7 @@ impl Launcher {
         let running = self.client.is_some() || self.starting_client.is_some();
         let mut buttons = div().flex().flex_wrap().items_center().gap(px(8.));
         let play_label = if p.mods.is_empty() {
-            "Play".to_string()
+            self.settings.lang.tr("modpacks.play").to_string()
         } else {
             format!("Play with {} mods", p.mods.len())
         };
@@ -279,7 +300,12 @@ impl Launcher {
         }
         let port_label = format!("Port {} mods", p.portable);
         let mut port = button("pack-port", port_label, Kind::Secondary, &t);
-        let mut from = button("pack-from", "Use jars from my instance…", Kind::Ghost, &t);
+        let mut from = button(
+            "pack-from",
+            self.settings.lang.tr("modpacks.use-jars-from-instance"),
+            Kind::Ghost,
+            &t,
+        );
         if self.pack_busy || p.portable == 0 {
             port = disabled(port);
             from = disabled(from);
@@ -299,9 +325,9 @@ impl Launcher {
         let remove = button(
             "pack-remove",
             if confirming {
-                "Remove for good"
+                self.settings.lang.tr("modpacks.remove-for-good")
             } else {
-                "Remove"
+                self.settings.lang.tr("modpacks.remove")
             },
             if confirming {
                 Kind::Secondary
@@ -341,7 +367,9 @@ impl Launcher {
             notes.push(format!("Left off: {line}."));
         }
         if !can_play {
-            notes.push("Playing needs a prepared RustMinecraft version (Play page).".into());
+            notes.push(
+                self.settings.lang.tr("modpacks.playing-needs").to_string(),
+            );
         }
         let mut rows: Vec<&rust_minecraft_port_pack::report::Row> = p
             .rows
