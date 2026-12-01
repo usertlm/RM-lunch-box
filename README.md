@@ -126,6 +126,14 @@ Default locations (replace `admin` with your Windows username, e.g. `C:\Users\�
 
 ---
 
+## 💬 Community
+
+Join the Discord server for help, feedback and announcements:
+
+👉 [discord.gg/Z9Q2yRv36H](https://discord.gg/Z9Q2yRv36H)
+
+---
+
 ## 📄 License
 
 [MIT](LICENSE) © usertlm
