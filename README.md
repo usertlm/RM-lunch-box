@@ -91,20 +91,37 @@ RM-lunch-box/
 
 ## 📂 Data locations (saves & mods)
 
-The launcher and the game keep their files in separate folders, so installing, updating or removing
-a version never touches your worlds or mods.
+The launcher and the game keep their files in two separate folders, so installing, updating or
+removing a version never touches your worlds or mods.
 
-| What | Windows | Linux |
-|---|---|---|
-| Launcher (settings, versions, benchmarks) | `%APPDATA%\rust-minecraft-launcher` | `~/.local/share/rust-minecraft-launcher` |
-| Game home | `%APPDATA%\rust-minecraft` | `~/.local/share/rust-minecraft` |
-| Worlds (存档) | `…\rust-minecraft\saves\` | `~/.local/share/rust-minecraft/saves/` |
-| Mods (模组) | `…\rust-minecraft\rust-minecraft-mods\` | `~/.local/share/rust-minecraft/rust-minecraft-mods/` |
-| Resource packs | `…\rust-minecraft\resourcepacks\` | `~/.local/share/rust-minecraft/resourcepacks/` |
-| Shader packs | `…\rust-minecraft\shaderpacks\` | `~/.local/share/rust-minecraft/shaderpacks/` |
+### Windows
 
-- `options.txt` (game settings) lives in the game home.
-- Installed mods are listed in `rust-minecraft-mods.txt` beside `options.txt`.
+Default locations (replace `admin` with your Windows username, e.g. `C:\Users\你的用户名\…`):
+
+- **Launcher** — `C:\Users\admin\AppData\Roaming\rust-minecraft-launcher`
+  - `settings.json`, `versions\` (installed game builds), `benchmarks\`, `server-jars\`
+- **Game** — `C:\Users\admin\AppData\Roaming\rust-minecraft`
+  - `saves\` — your worlds（存档）
+  - `rust-minecraft-mods\` — installed mods（模组），enabled in `rust-minecraft-mods.txt`
+  - `resourcepacks\` — resource packs
+  - `shaderpacks\` — shader packs
+  - `options.txt` — game settings
+
+> **How to open it:** `AppData` is a hidden folder, so you won't see it in Explorer by default.
+> Press `Win + R`, paste `%APPDATA%\rust-minecraft`, and press Enter — that opens the game folder
+> directly. (Or enable **View → Show → Hidden items** in Explorer first.)
+
+### Linux
+
+- **Launcher** — `~/.local/share/rust-minecraft-launcher`
+- **Game** — `~/.local/share/rust-minecraft` (`.local` is hidden; `ls -a ~/.local/share` shows it)
+  - `saves/`, `rust-minecraft-mods/`, `resourcepacks/`, `shaderpacks/`, `options.txt`
+
+### When a folder appears
+
+- `saves/` and `options.txt` appear after the game runs once.
+- `rust-minecraft-mods/`, `resourcepacks/` and `shaderpacks/` appear only after you install a mod,
+  resource pack or shader pack — before that there is nothing to look at.
 - Set `RUST_MINECRAFT_HOME` (game) or `RUST_MINECRAFT_LAUNCHER_HOME` (launcher) to move either folder.
 
 ---
