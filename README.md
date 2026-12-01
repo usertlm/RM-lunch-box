@@ -1,44 +1,87 @@
-# RM-lunch-box
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT">
+  <img src="https://img.shields.io/badge/Rust-1.85%2B-orange.svg" alt="Rust 1.85+">
+  <img src="https://img.shields.io/github/v/release/usertlm/RM-lunch-box?label=latest%20release" alt="Latest release">
+  <img src="https://img.shields.io/github/languages/top/usertlm/RM-lunch-box" alt="Top language">
+</p>
 
-A multi-purpose Minecraft launcher (HMCL-style) written in Rust with [GPUI](https://www.gpui.rs).
-This repository contains only the launcher and the support crates it depends on — not the game
-itself.
+<h1 align="center">🍱 RM-lunch-box</h1>
+<p align="center">
+  <b>A multi-purpose Minecraft launcher, HMCL-style, written in Rust.</b><br>
+  Built with <a href="https://www.gpui.rs">GPUI</a> — the UI framework behind Zed.
+</p>
 
-The game engine (Ferrite Core / RustMinecraft) lives in a separate repository
-(`usertlm/RUST-MINECRAFT`); the launcher downloads and auto-installs game builds from there via
-`backend::REPO`.
+---
 
-## Features
+## ✨ Highlights
 
-- **Play**: detects whether RUST-MINECRAFT is installed, downloads/updates it automatically, prepares
-  resources and launches the client (or a dedicated server).
-- **Mods page**: search and auto-install from **Modrinth** (the default source):
-  - Shader packs (`shaderpacks/`, Iris / OptiFine packs, auto-translated)
-  - Mods (Java mods are auto-adapted into RustMinecraft content mods)
+- **🎮 Play** — auto-detects whether RustMinecraft is installed and downloads/updates it, prepares resources, then launches the client or a dedicated server.
+- **🧩 Mods** — search and one-click install from **Modrinth** (default):
+  - Shader packs (`shaderpacks/`, Iris / OptiFine, auto-translated)
+  - Mods (Java mods auto-adapted into RustMinecraft content mods)
   - Resource packs (`resourcepacks/`)
   - Modpacks (imported and auto-ported)
-- **Auto-adaptation**: when a Java mod is installed, `rust-minecraft-port-pack` reads its jar data
-  and carries it over into a RustMinecraft content mod — no per-mod recompilation needed.
-- **Configurable download source**: Modrinth by default; enter a CurseForge API key in Settings to
-  switch to CurseForge.
-- **Language**: English, 中文 and Русский, switchable in Settings.
-- Downloads are checksum-verified (SHA-512 / SHA-1), with dependency resolution, update/remove,
-  project detail pages, filters and more.
+- **🪄 Auto-adaptation** — installing a Java mod runs `rust-minecraft-port-pack`, which reads the jar's data (blocks, items, recipes, worldgen…) and carries it over into a RustMinecraft content mod. No per-mod recompilation.
+- **🌐 Configurable source** — Modrinth by default; add a CurseForge API key in Settings to unlock CurseForge.
+- **🌍 Languages** — English, 中文 and Русский, switchable in Settings.
+- **🔐 Verified downloads** — every file is checksum-verified (SHA-512 / SHA-1), with dependency resolution, update/remove, project pages and filters.
 
-## Structure
+---
 
-- `launcher/`: the launcher (its own workspace). Under `src/`: `main.rs` (UI), `backend.rs`
-  (install/update), `browser/` (Modrinth/CurseForge sources and auto-adaptation), `cli.rs` (CLI),
-  `mcp.rs` (AI/MCP).
-- `crates/`: the support crates the launcher depends on (theme, core, prepare, friends, bench,
-  telemetry, port-pack, mods, release-sign).
+## 📦 Download
 
-## Build and run
+Prebuilt binaries are attached to each release:
 
-```sh
+| Platform | Asset |
+|---|---|
+| 🪟 Windows x64 | `rust-minecraft-launcher-windows-x64.zip` |
+| 🐧 Linux x86_64 | `rust-minecraft-launcher-linux-x86_64.tar.gz` |
+
+👉 **[Latest release →](https://github.com/usertlm/RM-lunch-box/releases/latest)**
+
+The game engine itself lives in a separate repository
+[`usertlm/RUST-MINECRAFT`](https://github.com/usertlm/RUST-MINECRAFT); the launcher downloads and installs game builds from there.
+
+---
+
+## 🚀 Build from source
+
+```bash
 cargo build --release --manifest-path launcher/Cargo.toml
-# or from the launcher directory
-cd launcher && cargo run --release
+# run it
+./target/release/rust-minecraft-launcher
 ```
 
-See `launcher/README.md` and `docs/mod-browser.md` for details.
+Linux needs `libasound2-dev`, `libudev-dev`, `libxkbcommon-dev` and `libxkbcommon-x11-dev`.
+
+---
+
+## 🗂️ Structure
+
+```
+RM-lunch-box/
+├── launcher/            # the GPUI launcher (its own Cargo workspace)
+│   └── src/
+│       ├── main.rs      # UI
+│       ├── backend.rs   # install / update
+│       ├── browser/     # Modrinth / CurseForge sources + auto-adaptation
+│       ├── cli.rs       # command line
+│       └── mcp.rs       # AI / MCP
+├── crates/              # support crates the launcher depends on
+│   ├── rust-minecraft-theme
+│   ├── rust-minecraft-core
+│   ├── rust-minecraft-prepare
+│   ├── rust-minecraft-friends
+│   ├── rust-minecraft-bench
+│   ├── rust-minecraft-telemetry
+│   ├── rust-minecraft-port-pack
+│   ├── rust-minecraft-mods
+│   └── rust-minecraft-release-sign
+└── docs/                # documentation
+```
+
+---
+
+## 📄 License
+
+[MIT](LICENSE) © usertlm
