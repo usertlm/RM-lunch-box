@@ -1,0 +1,35 @@
+name: build-linux
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "launcher/**"
+      - "crates/**"
+      - ".github/workflows/build-linux.yml"
+
+jobs:
+  linux:
+    name: linux x86_64
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libxkbcommon-dev
+      - name: Build
+        run: cargo build --release --manifest-path launcher/Cargo.toml
+      - name: Package
+        run: |
+          mkdir -p dist
+          tar czf dist/rust-minecraft-launcher-linux-x86_64.tar.gz -C target/release rust-minecraft-launcher
+          ls -l dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-minecraft-launcher-linux-x86_64.tar.gz
+          path: dist/rust-minecraft-launcher-linux-x86_64.tar.gz
+          if-no-files-found: error
