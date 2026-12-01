@@ -32,8 +32,10 @@ jobs:
         run: cargo build --release --manifest-path launcher/Cargo.toml
       - name: Package
         run: |
-          mkdir -p dist
-          tar czf dist/rust-minecraft-launcher-linux-x86_64.tar.gz -C launcher/target/release rust-minecraft-launcher
+          mkdir -p "dist/rust-minecraft-launcher-linux-x86_64"
+          cp launcher/target/release/rust-minecraft-launcher "dist/rust-minecraft-launcher-linux-x86_64/rust-minecraft-launcher"
+          cp README.md LICENSE "dist/rust-minecraft-launcher-linux-x86_64/"
+          tar czf dist/rust-minecraft-launcher-linux-x86_64.tar.gz -C dist rust-minecraft-launcher-linux-x86_64
           ls -l dist/
       - uses: actions/upload-artifact@v4
         with:
