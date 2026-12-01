@@ -89,6 +89,26 @@ RM-lunch-box/
 
 ---
 
+## 📂 Data locations (saves & mods)
+
+The launcher and the game keep their files in separate folders, so installing, updating or removing
+a version never touches your worlds or mods.
+
+| What | Windows | Linux |
+|---|---|---|
+| Launcher (settings, versions, benchmarks) | `%APPDATA%\rust-minecraft-launcher` | `~/.local/share/rust-minecraft-launcher` |
+| Game home | `%APPDATA%\rust-minecraft` | `~/.local/share/rust-minecraft` |
+| Worlds (存档) | `…\rust-minecraft\saves\` | `~/.local/share/rust-minecraft/saves/` |
+| Mods (模组) | `…\rust-minecraft\rust-minecraft-mods\` | `~/.local/share/rust-minecraft/rust-minecraft-mods/` |
+| Resource packs | `…\rust-minecraft\resourcepacks\` | `~/.local/share/rust-minecraft/resourcepacks/` |
+| Shader packs | `…\rust-minecraft\shaderpacks\` | `~/.local/share/rust-minecraft/shaderpacks/` |
+
+- `options.txt` (game settings) lives in the game home.
+- Installed mods are listed in `rust-minecraft-mods.txt` beside `options.txt`.
+- Set `RUST_MINECRAFT_HOME` (game) or `RUST_MINECRAFT_LAUNCHER_HOME` (launcher) to move either folder.
+
+---
+
 ## 📄 License
 
 [MIT](LICENSE) © usertlm
