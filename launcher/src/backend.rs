@@ -1,7 +1,7 @@
 //! Everything that is not UI: GitHub, installs, resource preparation, the game's processes and
 //! updates. The GUI, the CLI and the MCP server all go through this module. Functions here
 //! block; the GUI runs them on threads and reads their messages.
-use crate::{account, browser::SourceId, mojang, sources};
+use crate::{account, browser::SourceId, lang::Lang, mojang, sources};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -2296,6 +2296,9 @@ pub struct Settings {
     /// source on the Mods page; empty = Modrinth only.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub curseforge_api_key: String,
+    /// The launcher's language: English (the default), Chinese or Russian.
+    #[serde(default)]
+    pub lang: Lang,
     /// The player has read what the "I'm playing" ping holds (`telemetry::PING`): on the
     /// first-run question, or on the Play page once if they answered that before it existed.
     #[serde(default)]

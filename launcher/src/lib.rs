@@ -5,6 +5,7 @@ pub mod backend;
 pub mod browser;
 pub mod desktop;
 pub mod heads;
+pub mod lang;
 pub mod modpacks;
 pub mod mojang;
 pub mod servers;

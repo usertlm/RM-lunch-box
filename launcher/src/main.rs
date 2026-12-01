@@ -28,6 +28,7 @@ use gpui::{
 };
 use rust_minecraft_launcher::account::{self, Accounts, SignIn, SignInState};
 use rust_minecraft_launcher::backend::{self, Job, Msg, Release, Running, Settings, Updates};
+use rust_minecraft_launcher::lang::Lang;
 use rust_minecraft_launcher::telemetry;
 use scrollbar::Scrollbar;
 use std::borrow::Cow;
@@ -73,6 +74,18 @@ impl Page {
         (Page::Notes, "Patch notes", "notes"),
         (Page::Settings, "Settings", "sliders"),
     ];
+
+    /// The page's name in `lang` (the `ALL` labels are the English keys).
+    fn label(self, lang: Lang) -> &'static str {
+        lang.tr(match self {
+            Page::Play => "nav.home",
+            Page::Mods => "nav.mods",
+            Page::Servers => "nav.servers",
+            Page::Versions => "nav.versions",
+            Page::Notes => "nav.notes",
+            Page::Settings => "nav.settings",
+        })
+    }
 }
 
 /// The launcher's own update, as the footer and Settings show it.
@@ -1360,7 +1373,7 @@ impl Launcher {
                     blocks::pixel(16., FontWeight::MEDIUM)
                         .relative()
                         .text_color(if active { t.ink } else { t.muted })
-                        .child(label),
+                        .child(page.label(self.settings.lang)),
                 )
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     this.go(page);
@@ -1844,6 +1857,7 @@ impl Launcher {
 
     fn play_page(&mut self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
+        let lang = self.settings.lang;
         let Some(tag) = self.selected().cloned() else {
             // No hero without a version: the page starts below the top bar like the others.
             return div()
@@ -1852,7 +1866,7 @@ impl Launcher {
                 .gap(px(24.))
                 .pt(px(28.))
                 .child(page_header(
-                    "Play",
+                    lang.tr("play"),
                     "Start the game, or run a server for others to join.",
                     &t,
                 ))
@@ -1871,7 +1885,11 @@ impl Launcher {
         let version = backend::game_version(&tag);
         let hero = self.hero(&tag, &version, prepared, cx);
         let running = self.client.is_some() || self.starting_client.is_some();
-        let play_label = if running { "Running" } else { "Play" };
+        let play_label = if running {
+            lang.tr("running")
+        } else {
+            lang.tr("play")
+        };
         let mut play = button("play", play_label, Kind::Primary, &t)
             .min_w(px(200.))
             .h(px(60.))
@@ -2336,6 +2354,7 @@ impl Launcher {
 
     fn settings_page(&mut self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
+        let lang = self.settings.lang;
         let toggle = switch("auto-install", self.settings.auto_install(), &t).on_click(
             cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.settings.install_new_versions = Some(!this.settings.auto_install());
@@ -2379,7 +2398,7 @@ impl Launcher {
             .as_ref()
             .filter(|_| self.installing.is_none())
             .map(|_| {
-                button("settings-install", "Install", Kind::Secondary, &t)
+                button("settings-install", lang.tr("install"), Kind::Secondary, &t)
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.install_update();
                         cx.notify();
@@ -2406,7 +2425,7 @@ impl Launcher {
         };
         let launcher_action = match &self.self_update {
             SelfUpdate::Ready(_) => Some(
-                button("restart-settings", "Restart", Kind::Secondary, &t)
+                button("restart-settings", lang.tr("restart"), Kind::Secondary, &t)
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.self_update = SelfUpdate::Failed(backend::restart());
                         cx.notify();
@@ -2415,7 +2434,7 @@ impl Launcher {
             ),
             SelfUpdate::Downloading(..) => None,
             _ => Some(
-                button("check", "Check now", Kind::Ghost, &t)
+                button("check", lang.tr("check-now"), Kind::Ghost, &t)
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.check_updates();
                         cx.notify();
@@ -2450,77 +2469,98 @@ impl Launcher {
         let group = |label: &'static str, icon: &'static str| {
             section_title(label, icon, &t).mt(px(20.)).mb(px(12.))
         };
+        let language = segments(
+            "language",
+            &Lang::ALL.map(|l| (l, l.label())),
+            self.settings.lang,
+            &t,
+            {
+                let this = cx.entity().downgrade();
+                move |choice, _, cx| {
+                    let _ = this.update(cx, |this, cx| {
+                        this.settings.lang = choice;
+                        this.settings.save();
+                        cx.notify();
+                    });
+                }
+            },
+        );
         div()
             .flex()
             .flex_col()
             .gap(px(32.))
             .child(page_header(
-                "Settings",
-                "Accounts, updates, and the launcher itself.",
+                lang.tr("nav.settings"),
+                lang.tr("settings.subtitle"),
                 &t,
             ))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .child(group("Account", "user").mt_0())
+                    .child(group(lang.tr("group.account"), "user").mt_0())
                     .child(accounts)
-                    .child(group("Updates", "reload"))
+                    .child(group(lang.tr("group.updates"), "reload"))
                     .child(index_row(
                         n + 1,
-                        "Install new versions automatically",
-                        Some(plain(
-                            "Your selected version only changes if you were playing the newest one.",
-                        )),
+                        lang.tr("install-new-versions"),
+                        Some(plain(lang.tr("install-new-versions.desc"))),
                         Some(toggle.into_any_element()),
                         &t,
                     ))
-                    .child(group("Launcher", "monitor"))
+                    .child(group(lang.tr("group.launcher"), "monitor"))
                     .child(index_row(
                         n + 3,
-                        "Appearance",
-                        Some(plain("Dark by default. System follows your computer's light or dark.")),
+                        lang.tr("appearance"),
+                        Some(plain(lang.tr("appearance.desc"))),
                         Some(appearance.into_any_element()),
                         &t,
                     ))
                     .child(index_row(
                         n + 3,
-                        "Show the opening",
-                        Some(plain("The wordmark, while the release list loads.")),
+                        lang.tr("language"),
+                        Some(plain(lang.tr("nav.settings"))),
+                        Some(language.into_any_element()),
+                        &t,
+                    ))
+                    .child(index_row(
+                        n + 3,
+                        lang.tr("show-opening"),
+                        Some(plain(lang.tr("show-opening.desc"))),
                         Some(opening.into_any_element()),
                         &t,
                     ))
-                    .child(group("Game", "gamepad"))
+                    .child(group(lang.tr("group.game"), "gamepad"))
                     .child(self.game_args_row(n + 4, cx))
-                    .child(group("Mod browser", "search"))
+                    .child(group(lang.tr("group.mod-browser"), "search"))
                     .child(self.cf_key_row(n + 4, cx))
-                    .child(group("AI", "terminal"))
+                    .child(group(lang.tr("group.ai"), "terminal"))
                     .child(self.no_ai_row(n + 4, cx))
-                    .child(group("About", "info-box"))
+                    .child(group(lang.tr("group.about"), "info-box"))
                     .child(index_row(n + 5, "RustMinecraft", Some(plain(&rust_minecraft)), rust_minecraft_action, &t))
                     .child(index_row(
                         n + 6,
-                        "Launcher",
+                        lang.tr("group.launcher"),
                         Some(plain(&launcher)),
                         launcher_action,
                         &t,
                     ))
                     .child(index_row(
                         n + 7,
-                        "Data folder",
+                        lang.tr("data-folder"),
                         Some(mono(short(&backend::data_dir()))),
                         None,
                         &t,
                     ))
                     .child(index_row(
                         n + 8,
-                        "Logs",
+                        lang.tr("logs"),
                         Some(mono(format!(
                             "{}  ·  crash reports beside it",
                             short(&backend::logs_dir())
                         ))),
                         Some(
-                            button("open-logs", "Open", Kind::Secondary, &t)
+                            button("open-logs", lang.tr("open"), Kind::Secondary, &t)
                                 .on_click(|_, _, cx| {
                                     let dir = backend::logs_dir();
                                     let _ = std::fs::create_dir_all(&dir);
@@ -2533,7 +2573,7 @@ impl Launcher {
                     .when(cfg!(target_os = "linux"), |d| {
                         d.child(index_row(
                             n + 9,
-                            "Applications menu",
+                            lang.tr("applications-menu"),
                             Some(plain(if self.settings.desktop_entry() {
                                 "RustMinecraft and its icon are in your desktop's menu."
                             } else {
