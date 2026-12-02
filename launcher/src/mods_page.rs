@@ -625,7 +625,14 @@ impl Launcher {
                     .text_color(t.ink)
                     .child(done.clone()),
             ),
-            Some(Err(e)) => out.push(notice(e.clone(), &t)),
+            Some(Err(e)) => out.push(notice(
+                if e == "Cancelled." {
+                    self.settings.lang.tr("mods.cancelled").to_owned()
+                } else {
+                    e.clone()
+                },
+                &t,
+            )),
             None => {}
         }
         out

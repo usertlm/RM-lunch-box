@@ -284,6 +284,7 @@ const STRINGS: &[(&str, &str, &str, &str)] = &[
     ("mods.show-everything", "Show everything", "显示全部", "Показать всё"),
     ("mods.browse-modpacks", "Browse modpacks", "浏览整合包", "Просмотр сборок модов"),
     ("mods.installing", "Installing", "安装中", "Установка"),
+    ("mods.cancelled", "Cancelled.", "已取消", "Отменено"),
     ("mods.update-to", "Update to", "更新到", "Обновить до"),
     ("mods.remove-for-good", "Remove for good", "彻底移除", "Удалить навсегда"),
     ("mods.remove", "Remove", "移除", "Удалить"),
