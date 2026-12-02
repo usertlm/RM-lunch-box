@@ -370,6 +370,20 @@ mod tests {
         assert_eq!(p.requires_tool, Some(true));
     }
 
+    #[test]
+    fn malformed_class_files_do_not_panic() {
+        for bytes in [
+            &b""[..],
+            &b"\xca\xfe\xba\xbe"[..],
+            &[0u8; 32],
+            &[0xffu8; 64],
+            b"\xca\xfe\xba\xbe\x00\x00\x00\x61\x00\x01",
+            b"\xca\xfe\xba\xbe\x00\x00\x00\x61\x00\x14\x01",
+        ] {
+            let _ = class_properties(bytes);
+        }
+    }
+
     // Builds a class with one method whose Code does:
     //   invokestatic of(); fconst_2; ldc_w 3.0f; invokevirtual strength;
     //   getstatic SoundType.STONE; invokevirtual sound;
