@@ -225,7 +225,6 @@ fn is_properties_owner(owner: &str) -> bool {
 fn method_properties(m: &Method, pool: &Pool) -> Option<Properties> {
     let mut props = Properties::default();
     let mut stack: Vec<Operand> = Vec::new();
-    let mut found = false;
     let mut at = 0;
     while at < m.code.len() {
         let op = m.code[at];
@@ -260,18 +259,6 @@ fn method_properties(m: &Method, pool: &Pool) -> Option<Properties> {
                         && owner.contains("SoundType")
                     {
                         stack.push(Operand::Sound(name));
-                    }
-                }
-                at += 3;
-            }
-            0xB8 => {
-                // invokestatic
-                if let Some(idx) = u2(&m.code, at + 1) {
-                    if let Some((owner, name, _)) = pool.method(idx)
-                        && name == "of"
-                        && is_properties_owner(&owner)
-                    {
-                        found = true;
                     }
                 }
                 at += 3;
@@ -315,7 +302,7 @@ fn method_properties(m: &Method, pool: &Pool) -> Option<Properties> {
         || props.explosion_resistance.is_some()
         || props.sound.is_some()
         || props.requires_tool.is_some();
-    (found && any).then_some(props)
+    any.then_some(props)
 }
 
 /// The `BlockBehaviour.Properties` chains of a class file.
