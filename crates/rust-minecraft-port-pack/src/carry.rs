@@ -755,6 +755,7 @@ pub fn carry(
     allowed: &dyn Fn(&str) -> bool,
     pack: &Pack,
     conventions: &BTreeMap<String, Value>,
+    bytecode: &BTreeMap<String, crate::code::Properties>,
 ) -> Result<Report, String> {
     let loaded = pack.loaded;
     let id = &info.mod_id;
@@ -1150,7 +1151,26 @@ pub fn carry(
         for (b, state) in &blockstates {
             match block_template(b, state) {
                 Some(t) => {
-                    write_decl("block", b, &json!({"template": t}))?;
+                    let mut decl = json!({"template": t});
+                    if let Some(props) = bytecode.get(b) {
+                        let mut p = serde_json::Map::new();
+                        if let Some(h) = props.hardness {
+                            p.insert("hardness".into(), json!(h));
+                        }
+                        if let Some(r) = props.explosion_resistance {
+                            p.insert("explosion_resistance".into(), json!(r));
+                        }
+                        if let Some(rt) = props.requires_tool {
+                            p.insert("requires_tool".into(), json!(rt));
+                        }
+                        if let Some(s) = props.sound_block() {
+                            p.insert("sounds".into(), json!(s));
+                        }
+                        if !p.is_empty() {
+                            decl["properties"] = serde_json::Value::Object(p);
+                        }
+                    }
+                    write_decl("block", b, &decl)?;
                     report.blocks.insert(b.clone(), t.to_owned());
                 }
                 None => {
@@ -1667,6 +1687,7 @@ mod tests {
                 mods: &|_| false,
             },
             &BTreeMap::new(),
+            &BTreeMap::new(),
         )
         .unwrap();
         assert_eq!(report.copied, 15);
@@ -1802,7 +1823,9 @@ mod tests {
             loaded: &|_| true,
             mods: &|m| m == "cristel",
         };
-        let report = carry(&jar, &info, &out, None, &|_| true, &pack, &BTreeMap::new()).unwrap();
+        let report =
+            carry(&jar, &info, &out, None, &|_| true, &pack, &BTreeMap::new(), &BTreeMap::new())
+                .unwrap();
         assert_eq!(report.namespaces, ["kaisyn", "towers_wg"]);
         assert_eq!(report.worldgen, 2);
         assert_eq!(

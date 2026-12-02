@@ -189,6 +189,14 @@ pub fn check(jar_path: &Path, out: &Path) -> Result<Check, String> {
         loaded: &alone,
         mods: &alone,
     };
+    // Block properties read from the jar's bytecode (BlockBehaviour.Properties),
+    // keyed by the register call's id, used in place of the template guess.
+    let mut bytecode = BTreeMap::new();
+    for b in &bytes {
+        for (id, props) in crate::code::block_registrations(b) {
+            bytecode.entry(id).or_insert(props);
+        }
+    }
     let report = match carry::carry(
         jar_path,
         &info,
@@ -197,6 +205,7 @@ pub fn check(jar_path: &Path, out: &Path) -> Result<Check, String> {
         &|_| true,
         &pack,
         &BTreeMap::new(),
+        &bytecode,
     ) {
         Ok(r) => r,
         Err(e) => {

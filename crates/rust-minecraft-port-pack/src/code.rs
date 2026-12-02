@@ -17,6 +17,31 @@ pub struct Properties {
     pub requires_tool: Option<bool>,
 }
 
+impl Properties {
+    /// A vanilla block whose sounds stand in for the `SoundType` field, for a
+    /// block declaration's `sounds`.
+    pub fn sound_block(&self) -> Option<&'static str> {
+        let s = self.sound.as_deref()?;
+        Some(match s {
+            "STONE" | "DEEPSLATE" => "minecraft:stone",
+            "WOOD" => "minecraft:oak_planks",
+            "GRASS" => "minecraft:grass_block",
+            "METAL" => "minecraft:iron_block",
+            "SAND" => "minecraft:sand",
+            "GLASS" => "minecraft:glass",
+            "GRAVEL" => "minecraft:gravel",
+            "SNOW" => "minecraft:snow_block",
+            "WOOL" => "minecraft:white_wool",
+            "AMETHYST" => "minecraft:amethyst_block",
+            "MUD" => "minecraft:mud",
+            "POWDER_SNOW" => "minecraft:powder_snow",
+            "SHROOMLIGHT" => "minecraft:shroomlight",
+            "CROP" => "minecraft:wheat",
+            _ => return None,
+        })
+    }
+}
+
 const TAG_UTF8: u8 = 1;
 const TAG_FLOAT: u8 = 4;
 const TAG_CLASS: u8 = 7;
