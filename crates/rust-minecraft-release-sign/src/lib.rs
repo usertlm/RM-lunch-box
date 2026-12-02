@@ -114,6 +114,18 @@ pub fn verify(
     parse_sums(text)
 }
 
+/// Whether one of `keys` signed `message` (`signature` is one base64 signature).
+pub fn verify_message(message: &[u8], signature: &str, keys: &[PublicKey]) -> bool {
+    let Ok(signature) = STANDARD.decode(signature.trim()) else {
+        return false;
+    };
+    keys.iter().any(|key| {
+        UnparsedPublicKey::new(&ED25519, key)
+            .verify(message, &signature)
+            .is_ok()
+    })
+}
+
 /// The signed SHA-256 of `asset` in release `tag`, or why the download must be refused.
 /// `sums` and `signature` are the release's SHA256SUMS and SHA256SUMS.sig, None when it has none.
 pub fn signed_digest(
@@ -255,6 +267,11 @@ impl SigningKey {
     /// A signature line for SHA256SUMS.sig.
     pub fn sign(&self, tag: &str, sums: &[u8]) -> String {
         STANDARD.encode(self.0.sign(&message(tag, sums)).as_ref())
+    }
+
+    /// A base64 signature over arbitrary bytes.
+    pub fn sign_message(&self, bytes: &[u8]) -> String {
+        STANDARD.encode(self.0.sign(bytes).as_ref())
     }
 }
 

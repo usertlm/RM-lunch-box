@@ -407,6 +407,17 @@ displayName = "Ruby"
     }
 
     #[test]
+    fn malformed_jars_are_refused_not_panics() {
+        let dir = temp("malformed");
+        for bytes in [&b""[..], &[0u8; 32], b"not a zip", &[0xffu8; 64]] {
+            let jar = dir.join("m.jar");
+            fs::write(&jar, bytes).unwrap();
+            let _ = check(&jar, &dir.join("out"));
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn content_only_works_and_code_makes_it_partly() {
         let dir = temp("content");
         let blockstate = br#"{"variants": {"": {"model": "ruby:block/ruby_block"}}}"#;
