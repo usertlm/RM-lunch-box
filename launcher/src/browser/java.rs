@@ -157,12 +157,14 @@ pub fn install(
     everything: bool,
     home: &Path,
     progress: &dyn Fn(&str, f32),
+    cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<Entry>, String> {
     let job = Job {
         source,
         everything,
         home,
         progress,
+        cancelled,
     };
     let mut done = Vec::new();
     job.add(project, false, 0, &mut done)?;
@@ -175,6 +177,7 @@ struct Job<'a> {
     everything: bool,
     home: &'a Path,
     progress: &'a dyn Fn(&str, f32),
+    cancelled: &'a dyn Fn() -> bool,
 }
 
 impl Job<'_> {
@@ -185,11 +188,15 @@ impl Job<'_> {
         depth: usize,
         done: &mut Vec<Entry>,
     ) -> Result<(), String> {
+        if (self.cancelled)() {
+            return Err("Cancelled.".into());
+        }
         let Job {
             source,
             everything,
             home,
             progress,
+            ..
         } = *self;
         if done.iter().any(|e| e.project == project.id) {
             return Ok(());

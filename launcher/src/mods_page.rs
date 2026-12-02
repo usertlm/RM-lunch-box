@@ -60,6 +60,8 @@ pub(super) struct Mods {
     loaded: bool,
     /// The project being installed, and the line and fraction of its download.
     pub(super) busy: Option<(String, String, f32)>,
+    /// Set to stop the install in progress.
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
     message: Option<Result<String, String>>,
     updates: HashMap<(SourceId, String), String>,
     confirm_remove: Option<String>,
@@ -106,6 +108,7 @@ impl Mods {
             installed: Vec::new(),
             loaded: false,
             busy: None,
+            cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             message: None,
             updates: HashMap::new(),
             confirm_remove: None,
@@ -352,6 +355,8 @@ impl Launcher {
             .selected()
             .filter(|tag| backend::is_prepared(tag))
             .map(|tag| backend::resources(tag));
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.mods.cancel = cancel.clone();
         let tx = self.mods.tx.clone();
         std::thread::spawn(move || {
             let last = std::cell::Cell::new(-1);
@@ -383,7 +388,14 @@ impl Launcher {
                         ));
                     }
                     let home = backend::game_home();
-                    let done = installed::install(&*source, &p, everything, &home, &progress)?;
+                    let done = installed::install(
+                        &*source,
+                        &p,
+                        everything,
+                        &home,
+                        &progress,
+                        &|| cancel.load(std::sync::atomic::Ordering::Relaxed),
+                    )?;
                     let names: Vec<String> = done
                         .iter()
                         .map(|e| format!("{} {}", e.title, e.number))
@@ -556,9 +568,9 @@ impl Launcher {
                 .child(div().flex().flex_col().child(kinds).child(body))
         };
         if let Some(project) = self.mods_project_page(cx) {
-            return page(body.children(self.mods_busy_plate()).child(project));
+            return page(body.children(self.mods_busy_plate(cx)).child(project));
         }
-        let mut body = body.children(self.mods_busy_plate());
+        let mut body = body.children(self.mods_busy_plate(cx));
         if self.mods.kind == PackKind::Modpack {
             body = body
                 .child(self.imported_packs(cx))
@@ -577,25 +589,33 @@ impl Launcher {
     }
 
     /// The install under way and the last install's answer.
-    pub(super) fn mods_busy_plate(&self) -> Vec<Div> {
+    pub(super) fn mods_busy_plate(&self, cx: &mut Context<Self>) -> Vec<Div> {
         let t = self.theme;
         let mut out = Vec::new();
         if let Some((_, line, f)) = &self.mods.busy {
-            out.push(
-                plate(&t)
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .p(px(16.))
-                    .child(caps(self.settings.lang.tr("mods.installing")).text_color(t.accent))
-                    .child(
-                        text(theme::CAPTION)
-                            .font_family(theme::MONO)
-                            .text_color(t.ink_soft)
-                            .truncate()
-                            .child(format!("{line}  {:.0}%", f * 100.)),
-                    ),
-            );
+            let plate = plate(&t)
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .p(px(16.))
+                .child(caps(self.settings.lang.tr("mods.installing")).text_color(t.accent))
+                .child(
+                    text(theme::CAPTION)
+                        .font_family(theme::MONO)
+                        .text_color(t.ink_soft)
+                        .truncate()
+                        .child(format!("{line}  {:.0}%", f * 100.)),
+                )
+                .child(
+                    button("mods-cancel", self.settings.lang.tr("account.cancel"), Kind::Ghost, &t)
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.mods
+                                .cancel
+                                .store(true, std::sync::atomic::Ordering::Relaxed);
+                            cx.notify();
+                        })),
+                );
+            out.push(plate);
         }
         match &self.mods.message {
             Some(Ok(done)) => out.push(

@@ -1236,7 +1236,7 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
                 println!("Play it: rust-minecraft-launcher modpack play {}", pack.slug);
                 return Ok(());
             }
-            let done = installed::install(&*source, &p, everything, &home, &line)?;
+            let done = installed::install(&*source, &p, everything, &home, &line, &|| false)?;
             if as_json {
                 json(done.iter().map(entry_json).collect());
             }
@@ -1276,7 +1276,7 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
                     }
                     Some(_) => {
                         let p = source.project(&e.project)?;
-                        for done in installed::install(&*source, &p, true, &home, &line)? {
+                        for done in installed::install(&*source, &p, true, &home, &line, &|| false)? {
                             println!("{} {}: {}", done.title, done.number, done.file);
                         }
                     }

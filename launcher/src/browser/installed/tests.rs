@@ -133,7 +133,7 @@ fn installs_with_dependencies_then_updates_and_removes() {
     fake.release("addon", "1", &["base"], b"addon pack", false);
     let addon = fake.project("addon").unwrap();
 
-    let done = install(&fake, &addon, false, &home, NONE).unwrap();
+    let done = install(&fake, &addon, false, &home, NONE, &|| false).unwrap();
     let files: Vec<&str> = done.iter().map(|e| e.file.as_str()).collect();
     assert_eq!(
         files,
@@ -149,14 +149,14 @@ fn installs_with_dependencies_then_updates_and_removes() {
 
     // Installing again with nothing new downloads nothing.
     fs::remove_file(home.join("resourcepacks/base-1.zip")).unwrap();
-    install(&fake, &addon, false, &home, NONE).unwrap();
+    install(&fake, &addon, false, &home, NONE, &|| false).unwrap();
     assert!(!home.join("resourcepacks/base-1.zip").exists());
 
     // An update replaces the old file.
     fake.release("addon", "2", &["base"], b"addon pack v2", false);
     let entry = Installed::load(&home).lookup("addon").cloned().unwrap();
     assert_eq!(update_for(&fake, &entry).unwrap().unwrap().number, "2");
-    install(&fake, &addon, false, &home, NONE).unwrap();
+    install(&fake, &addon, false, &home, NONE, &|| false).unwrap();
     assert!(!home.join("resourcepacks/addon-1.zip").exists());
     assert_eq!(
         fs::read(home.join("resourcepacks/addon-2.zip")).unwrap(),
@@ -188,7 +188,7 @@ fn nothing_is_installed_when_a_check_fails() {
     fake.release("bad", "1", &[], b"tampered", true);
     fake.release("needs-mod", "1", &["sodium"], b"x", false);
 
-    let e = install(&fake, &fake.project("bad").unwrap(), false, &home, NONE).unwrap_err();
+    let e = install(&fake, &fake.project("bad").unwrap(), false, &home, NONE, &|| false).unwrap_err();
     assert!(e.contains("checksum doesn't match"), "{e}");
     let e = install(
         &fake,
@@ -196,6 +196,7 @@ fn nothing_is_installed_when_a_check_fails() {
         false,
         &home,
         NONE,
+        &|| false,
     )
     .unwrap_err();
     assert!(e.contains("needs sodium"), "{e}");
@@ -208,7 +209,7 @@ fn nothing_is_installed_when_a_check_fails() {
     // The player's own file of the same name is never replaced.
     fs::create_dir_all(home.join("resourcepacks")).unwrap();
     fs::write(home.join("resourcepacks/good-1.zip"), b"mine").unwrap();
-    let e = install(&fake, &fake.project("good").unwrap(), false, &home, NONE).unwrap_err();
+    let e = install(&fake, &fake.project("good").unwrap(), false, &home, NONE, &|| false).unwrap_err();
     assert!(e.contains("wasn't installed by the browser"), "{e}");
     assert_eq!(
         fs::read(home.join("resourcepacks/good-1.zip")).unwrap(),
@@ -221,7 +222,7 @@ fn nothing_is_installed_when_a_check_fails() {
     let mut canvas = project("canvas", Kind::ShaderPack);
     canvas.loaders = vec!["canvas".into()];
     fake.add(canvas.clone());
-    assert!(install(&fake, &canvas, true, &home, NONE)
+    assert!(install(&fake, &canvas, true, &home, NONE, &|| false)
         .unwrap_err()
         .contains("doesn't run"));
     let pack = project("pack", Kind::Modpack);
@@ -237,7 +238,7 @@ fn shader_packs_go_to_their_folder_and_modpacks_download_checked() {
     let mut fake = Fake::default();
     fake.add(project("bsl", Kind::ShaderPack));
     fake.release("bsl", "10", &[], b"shaders", false);
-    install(&fake, &fake.project("bsl").unwrap(), false, &home, NONE).unwrap();
+    install(&fake, &fake.project("bsl").unwrap(), false, &home, NONE, &|| false).unwrap();
     assert!(home.join("shaderpacks/bsl-10.zip").is_file());
 
     fake.add(project("atm", Kind::Modpack));
@@ -295,7 +296,7 @@ fn java_mods_are_ported_turned_on_refused_on_clashes_and_removed() {
     fake.release("lib", "1", &[], &lib, false);
     fake.release("gem", "1", &[], &gem, false);
 
-    let done = install(&fake, &fake.project("ruby").unwrap(), false, &home, NONE).unwrap();
+    let done = install(&fake, &fake.project("ruby").unwrap(), false, &home, NONE, &|| false).unwrap();
     assert_eq!(done.len(), 1, "the library isn't installed");
     let entry = &done[0];
     assert_eq!(entry.file, "rust-minecraft-mods/ruby");
@@ -319,7 +320,7 @@ fn java_mods_are_ported_turned_on_refused_on_clashes_and_removed() {
         .join("mod-browser/checks-1/.downloads/ruby-1.zip")
         .exists());
 
-    let clash = install(&fake, &fake.project("gem").unwrap(), false, &home, NONE).unwrap_err();
+    let clash = install(&fake, &fake.project("gem").unwrap(), false, &home, NONE, &|| false).unwrap_err();
     assert!(clash.contains("shares its id or namespace"), "{clash}");
     assert!(!home.join("rust-minecraft-mods/gem").exists());
 

@@ -151,21 +151,29 @@ fn add(
 }
 
 /// Installs `project` (and what it needs) into the game folder `home`. A project already
-/// installed is updated to the version chosen. `progress` gets a line per file and the fraction.
+/// installed is updated to the version chosen. `progress` gets a line per file and the fraction;
+/// `cancelled` is asked between steps, and a `true` stops with `Cancelled.`.
 pub fn install(
     source: &dyn Source,
     project: &Project,
     everything: bool,
     home: &Path,
     progress: &dyn Fn(&str, f32),
+    cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<Entry>, String> {
+    if cancelled() {
+        return Err("Cancelled.".into());
+    }
     if project.kind == Kind::Mod {
-        return super::java::install(source, project, everything, home, progress);
+        return super::java::install(source, project, everything, home, progress, cancelled);
     }
     let steps = plan(source, project, everything)?;
     let mut installed = Installed::load(home);
     let mut done = Vec::new();
     for step in steps {
+        if cancelled() {
+            return Err("Cancelled.".into());
+        }
         let p = &step.project;
         let old = installed.find(p.source, &p.id).cloned();
         if old.as_ref().is_some_and(|o| o.version == step.version.id) {
