@@ -61,6 +61,13 @@ pub struct Report {
     pub worldgen_types: crate::worldgen::Upgrade,
     /// The loader's convention biome tags the structures name, carried.
     pub convention_biome_tags: usize,
+    /// Source files by category (`recipes`, `loot_tables`, `tags`,
+    /// `advancements`, `worldgen`, `structures`, `models`, `blockstates`,
+    /// `lang`, `textures`, `sounds`, `other`), kept and dropped; `items` and
+    /// `blocks` count the declarations the carry wrote.
+    pub categories: BTreeMap<String, usize>,
+    /// Files dropped and why (unreadable, outside the mod's namespaces).
+    pub dropped: BTreeMap<String, String>,
 }
 
 /// The pack around a mod being carried.
@@ -500,6 +507,50 @@ fn split(name: &str) -> Option<(&str, &str, &str)> {
     carried.then_some((root, ns, rest))
 }
 
+/// The category of a content entry, for the report's per-category counts.
+fn category(name: &str) -> &'static str {
+    let Some((root, _, rest)) = split(name) else {
+        return "other";
+    };
+    if root == "data" {
+        if rest.starts_with("recipe/") {
+            return "recipes";
+        }
+        if rest.starts_with("loot_table/") {
+            return "loot_tables";
+        }
+        if rest.starts_with("tags/") {
+            return "tags";
+        }
+        if rest.starts_with("advancement/") {
+            return "advancements";
+        }
+        if rest.starts_with("worldgen/structure/") || rest.starts_with("structure/") {
+            return "structures";
+        }
+        if rest.starts_with("worldgen/") {
+            return "worldgen";
+        }
+    } else if root == "assets" {
+        if rest.starts_with("models/") {
+            return "models";
+        }
+        if rest.starts_with("blockstates/") {
+            return "blockstates";
+        }
+        if rest.starts_with("textures/") {
+            return "textures";
+        }
+        if rest.starts_with("lang/") {
+            return "lang";
+        }
+        if rest == "sounds.json" || rest.starts_with("sounds/") {
+            return "sounds";
+        }
+    }
+    "other"
+}
+
 /// Additions to vanilla and convention tags, which every mod may hold.
 fn shared_tag(root: &str, ns: &str, rest: &str) -> bool {
     root == "data" && (ns == "minecraft" || ns == "c") && rest.starts_with("tags/")
@@ -742,6 +793,7 @@ pub fn carry(
         let Some(keep) = place(&name, &owned) else {
             continue;
         };
+        *report.categories.entry(category(&name).to_owned()).or_default() += 1;
         if name.split('/').any(|p| p == ".." || p.is_empty()) {
             continue;
         }
@@ -763,6 +815,13 @@ pub fn carry(
             inside.join(&name)
         } else {
             report.outside.push(name.clone());
+            report.dropped.entry(name.clone()).or_insert_with(|| {
+                report
+                    .unreadable
+                    .get(&name)
+                    .cloned()
+                    .unwrap_or_else(|| "outside the mod's namespaces".into())
+            });
             outside.join(&name)
         };
         if keep {
@@ -1128,6 +1187,12 @@ pub fn carry(
         manifest.push_str(&format!("namespaces = [{}]\n", list.join(", ")));
     }
     write(&inside.join("rust-minecraft-mod.toml"), manifest.as_bytes())?;
+    report
+        .categories
+        .insert("items".to_owned(), report.item_definitions_added);
+    report
+        .categories
+        .insert("blocks".to_owned(), report.blocks.len());
     write(
         &out.join("carry-report.json"),
         &serde_json::to_vec_pretty(&report).unwrap_or_default(),
@@ -1252,6 +1317,28 @@ fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn categories_a_content_entry() {
+        for (name, expected) in [
+            ("data/m/recipe/foo.json", "recipes"),
+            ("data/m/loot_table/blocks/foo.json", "loot_tables"),
+            ("data/minecraft/tags/block/mineable/pickaxe.json", "tags"),
+            ("data/m/advancement/foo.json", "advancements"),
+            ("data/m/worldgen/configured_feature/foo.json", "worldgen"),
+            ("data/m/worldgen/structure/foo.json", "structures"),
+            ("data/m/structure/foo.nbt", "structures"),
+            ("assets/m/models/block/foo.json", "models"),
+            ("assets/m/blockstates/foo.json", "blockstates"),
+            ("assets/m/textures/block/foo.png", "textures"),
+            ("assets/m/lang/en_us.json", "lang"),
+            ("assets/m/sounds.json", "sounds"),
+            ("assets/m/sounds/foo.ogg", "sounds"),
+            ("META-INF/mods.toml", "other"),
+        ] {
+            assert_eq!(category(name), expected, "{name}");
+        }
+    }
 
     /// YUNG's pools carry comments, which Minecraft's lenient reader skips;
     /// the carry holds them as plain JSON. A comment marker inside a string
