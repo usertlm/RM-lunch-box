@@ -77,20 +77,29 @@ pub struct Check {
     pub sha512: String,
 }
 
-/// The loader a jar is made for, from its metadata file.
+/// The loaders and their metadata files, in the order a jar is read when it
+/// declares several: the first one present is the loader its classes are read
+/// as. NeoForge and Forge come before Fabric and Quilt because a jar that ships
+/// both usually ships the Forge-family metadata as the primary.
+const LOADER_ORDER: [(&str, &str); 4] = [
+    ("META-INF/neoforge.mods.toml", "neoforge"),
+    ("META-INF/mods.toml", "forge"),
+    ("fabric.mod.json", "fabric"),
+    ("quilt.mod.json", "quilt"),
+];
+
+/// Every loader a jar declares, in [`LOADER_ORDER`].
+fn loaders(names: &[String]) -> Vec<&'static str> {
+    LOADER_ORDER
+        .iter()
+        .filter(|(file, _)| names.iter().any(|n| n == file))
+        .map(|(_, loader)| *loader)
+        .collect()
+}
+
+/// The loader a jar is made for, from its metadata file; `` for a plain zip.
 fn loader(names: &[String]) -> &'static str {
-    let has = |n: &str| names.iter().any(|x| x == n);
-    if has("META-INF/neoforge.mods.toml") {
-        "neoforge"
-    } else if has("META-INF/mods.toml") {
-        "forge"
-    } else if has("fabric.mod.json") {
-        "fabric"
-    } else if has("quilt.mod.json") {
-        "quilt"
-    } else {
-        ""
-    }
+    loaders(names).first().copied().unwrap_or("")
 }
 
 /// Data folders named as before 1.21 (`recipes/`, `loot_tables/`) and none
@@ -327,6 +336,28 @@ pub fn check(jar_path: &Path, out: &Path) -> Result<Check, String> {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn loader_precedence() {
+        let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // The first in LOADER_ORDER wins.
+        assert_eq!(loader(&names(&["fabric.mod.json", "quilt.mod.json"])), "fabric");
+        assert_eq!(
+            loader(&names(&["META-INF/neoforge.mods.toml", "fabric.mod.json"])),
+            "neoforge"
+        );
+        assert_eq!(
+            loader(&names(&["META-INF/mods.toml", "META-INF/neoforge.mods.toml"])),
+            "neoforge"
+        );
+        assert_eq!(loader(&names(&["quilt.mod.json"])), "quilt");
+        assert_eq!(loader(&names(&["some/other.txt"])), "");
+        // All declared loaders, in order.
+        assert_eq!(
+            loaders(&names(&["fabric.mod.json", "quilt.mod.json"])),
+            vec!["fabric", "quilt"]
+        );
+    }
 
     fn jar(dir: &Path, files: &[(&str, &[u8])]) -> std::path::PathBuf {
         let path = dir.join("m.jar");

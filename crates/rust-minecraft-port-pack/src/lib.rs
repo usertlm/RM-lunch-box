@@ -10,6 +10,8 @@ pub mod check;
 pub mod classes;
 pub mod classify;
 pub mod fetch;
+#[cfg(test)]
+mod golden;
 pub mod import;
 pub mod inventory;
 pub mod jar;
