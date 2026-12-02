@@ -75,6 +75,12 @@ pub struct Check {
     pub rules_version: u32,
     /// The jar's SHA-512, for the cache.
     pub sha512: String,
+    /// Source files by category (recipes, loot_tables, ...), kept and dropped.
+    #[serde(default)]
+    pub categories: BTreeMap<String, usize>,
+    /// Files dropped and why.
+    #[serde(default)]
+    pub dropped: BTreeMap<String, String>,
 }
 
 /// The loaders and their metadata files, in the order a jar is read when it
@@ -164,6 +170,8 @@ pub fn check(jar_path: &Path, out: &Path) -> Result<Check, String> {
         features: Vec::new(),
         rules_version: rules::version(),
         sha512: sha512_of(jar_path)?,
+        categories: BTreeMap::new(),
+        dropped: BTreeMap::new(),
     };
     fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
     let done = |check: Check| -> Result<Check, String> {
@@ -199,6 +207,8 @@ pub fn check(jar_path: &Path, out: &Path) -> Result<Check, String> {
     check.namespaces = std::iter::once(info.mod_id.clone())
         .chain(report.namespaces.iter().cloned())
         .collect();
+    check.categories = report.categories.clone();
+    check.dropped = report.dropped.clone();
     let c = &info.census;
     let recipes = report
         .recipes_upgraded

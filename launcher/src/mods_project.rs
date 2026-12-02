@@ -503,6 +503,22 @@ impl Launcher {
                     .collect();
                 what = what.child(lines(self.settings.lang.tr("mods.features"), &features));
             }
+            let cats: Vec<String> = c
+                .categories
+                .iter()
+                .filter(|(_, n)| **n > 0)
+                .map(|(k, n)| format!("{k} {n}"))
+                .collect();
+            if !cats.is_empty() {
+                what = what.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.))
+                        .child(caps(self.settings.lang.tr("mods.content")).text_color(t.muted))
+                        .child(text(theme::CAPTION).text_color(t.ink_soft).child(cats.join(" · "))),
+                );
+            }
             page = page.child(what);
         }
         if let Some(Ok(d)) = &details {

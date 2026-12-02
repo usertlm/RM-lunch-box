@@ -1196,6 +1196,15 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
             for line in &c.skipped {
                 println!("  doesn't: {line}");
             }
+            let cats: Vec<String> = c
+                .categories
+                .iter()
+                .filter(|(_, n)| **n > 0)
+                .map(|(k, n)| format!("{k}={n}"))
+                .collect();
+            if !cats.is_empty() {
+                println!("  categories: {}", cats.join(", "));
+            }
             for f in &c.features {
                 println!(
                     "  - {} [{}]: {} (x{})",
