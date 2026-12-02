@@ -40,9 +40,13 @@ its answer comes.
 - **Doesn't run**: nothing to port (performance mods, libraries, everything in code), a jar made for 1.20 or older,
   or a mod id with characters RustMinecraft mods can't use (`fabric-api`). Never offered for install.
 
-The answer is kept in `mod-browser/checks-1/<checksum>/` under the game folder, with the carry when something
-ports; the jar itself isn't kept. A file is checked once. On ten 26.3 jars a check took 0.2 to 3 s (24 s for an
-18 MB jar with 9,360 recipes).
+The answer is kept in `mod-browser/checks-1/<checksum>.r<rules-version>/` under the game folder, with the carry
+when something ports; the jar itself isn't kept. A file is checked once per rules version. `check.json` beside the
+carry is the structured result: the verdict, the ported and skipped items, and a `features` list (each feature's
+name, level `works` / `partly` / `no`, the reason and the classes that hit it), plus the `rules_version` and the
+jar's `sha512`. The rules that turn a game class into a feature live in
+`crates/rust-minecraft-port-pack/compat-rules.toml`; bump its `rules_version` when a rule changes and every cached
+answer is re-done. On ten 26.3 jars a check took 0.2 to 3 s (24 s for an 18 MB jar with 9,360 recipes).
 
 **Install** copies the carry into `rust-minecraft-mods/<mod id>/`, turns it on in `rust-minecraft-mods.txt` (the game's Options >
 Mods lists it) and records it in `mod-browser.json` with its verdict and what didn't port, which the Installed list

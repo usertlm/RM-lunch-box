@@ -1,0 +1,110 @@
+# Data-driven compatibility rules: which game class a mod's code extends or
+# references, what that feature is, how well RustMinecraft supports it, and the
+# reason shown to the player. Rules are matched in order; the first whose
+# `class` prefixes the game class (and whose optional `suffix` ends the simple
+# name) wins. Bump `rules_version` whenever a rule changes so every cached check
+# is re-done.
+#
+# `feature` is one of the classes::Feature names in kebab-case; `level` is
+# `works`, `partly` or `no`.
+
+rules_version = 1
+
+# Fabric intermediary names (`class_2248`) and Forge SRG methods can't be read
+# by name.
+[[rule]]
+class = "net/minecraft/class_"
+feature = "unread"
+level = "partly"
+reason = "class extending the game under obfuscated names"
+
+[[rule]]
+class = "net/minecraft/world/level/block/entity"
+feature = "block-entity"
+level = "partly"
+reason = "block entity (machine, container or animated block)"
+
+[[rule]]
+class = "net/minecraft/world/level/block"
+feature = "block-behaviour"
+level = "partly"
+reason = "block with behaviour of its own (use, ticks, collisions)"
+
+[[rule]]
+class = "net/minecraft/world/inventory"
+suffix = "Menu"
+feature = "menu"
+level = "partly"
+reason = "menu (a container screen)"
+
+[[rule]]
+class = "net/minecraft/world/entity"
+feature = "entity"
+level = "partly"
+reason = "mob or entity"
+
+[[rule]]
+class = "net/minecraft/world/item/crafting"
+feature = "recipe"
+level = "partly"
+reason = "recipe type of its own (its recipes don't craft)"
+
+[[rule]]
+class = "net/minecraft/world/item/enchantment"
+feature = "enchantment"
+level = "partly"
+reason = "enchantment effect in code"
+
+[[rule]]
+class = "net/minecraft/world/item"
+feature = "item-behaviour"
+level = "partly"
+reason = "item with behaviour of its own (use, on hit)"
+
+[[rule]]
+class = "net/minecraft/world/level/levelgen"
+feature = "worldgen"
+level = "partly"
+reason = "worldgen feature or structure type in code"
+
+[[rule]]
+class = "net/minecraft/world/effect"
+feature = "effect"
+level = "partly"
+reason = "status effect"
+
+[[rule]]
+class = "net/minecraft/client/gui/screens"
+feature = "screen"
+level = "partly"
+reason = "screen of its own"
+
+[[rule]]
+class = "net/minecraft/client/gui/components"
+feature = "screen"
+level = "partly"
+reason = "screen of its own"
+
+[[rule]]
+class = "net/minecraft/client/renderer"
+feature = "renderer"
+level = "partly"
+reason = "renderer or model in code"
+
+[[rule]]
+class = "net/minecraft/client/model"
+feature = "renderer"
+level = "partly"
+reason = "renderer or model in code"
+
+[[rule]]
+class = "net/minecraft/client/particle"
+feature = "particle"
+level = "partly"
+reason = "particle type"
+
+[[rule]]
+class = "net/minecraft/core/particles"
+feature = "particle"
+level = "partly"
+reason = "particle type"

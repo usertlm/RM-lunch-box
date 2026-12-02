@@ -18,4 +18,5 @@ pub mod oracle;
 pub mod pipeline;
 pub mod processors;
 pub mod report;
+pub mod rules;
 pub mod worldgen;

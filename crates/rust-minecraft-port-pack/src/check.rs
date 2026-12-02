@@ -9,6 +9,7 @@
 //! - **Partly**: the content ports; the code features listed don't.
 //! - **Doesn't run**: nothing to port (everything it does is Java code), or
 //!   the jar can't be carried at all.
+use crate::rules::{self, Level};
 use crate::{carry, classes, jar};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io::Read, path::Path};
@@ -29,6 +30,21 @@ impl Verdict {
             Verdict::No => "Doesn't run",
         }
     }
+}
+
+/// One code feature a check found, as the launcher shows it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FeatureHit {
+    /// The feature key (kebab-case), e.g. `block-entity`.
+    pub name: String,
+    /// How well RustMinecraft supports it.
+    pub level: Level,
+    /// One line shown to the player.
+    pub reason: String,
+    /// How many classes hit it.
+    pub count: usize,
+    /// The class names that hit it.
+    pub evidence: Vec<String>,
 }
 
 /// What checking a jar found. Written as `check.json` beside the carry.
@@ -53,6 +69,12 @@ pub struct Check {
     /// not share one.
     pub namespaces: Vec<String>,
     pub code: classes::Code,
+    /// Each code feature found, with its support level, reason and evidence.
+    pub features: Vec<FeatureHit>,
+    /// The compatibility rules version this check was made with.
+    pub rules_version: u32,
+    /// The jar's SHA-512, for the cache.
+    pub sha512: String,
 }
 
 /// The loader a jar is made for, from its metadata file.
@@ -88,6 +110,16 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// The SHA-512 of a file, hex, for the check cache.
+fn sha512_of(path: &Path) -> Result<String, String> {
+    use sha2::{Digest, Sha512};
+    let mut file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(format!("{:x}", Sha512::digest(&bytes)))
+}
+
 /// Checks `jar` and carries it over into `out/carry/` (`out/check.json`,
 /// `out/carry-report.json` beside it). The carry is the folder mod an
 /// install copies.
@@ -120,6 +152,9 @@ pub fn check(jar_path: &Path, out: &Path) -> Result<Check, String> {
         depends: info.depends.clone(),
         namespaces: Vec::new(),
         code,
+        features: Vec::new(),
+        rules_version: rules::version(),
+        sha512: sha512_of(jar_path)?,
     };
     fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
     let done = |check: Check| -> Result<Check, String> {
@@ -244,6 +279,21 @@ pub fn check(jar_path: &Path, out: &Path) -> Result<Check, String> {
         skipped.push(line);
     }
     check.skipped = skipped;
+    check.features = check
+        .code
+        .features
+        .iter()
+        .map(|(f, n)| {
+            let (level, reason) = rules::info(*f);
+            FeatureHit {
+                name: f.key().to_owned(),
+                level,
+                reason,
+                count: *n,
+                evidence: check.code.evidence.get(f).cloned().unwrap_or_default(),
+            }
+        })
+        .collect();
     let behaviour = check.code.behaviour();
     (check.verdict, check.summary) = if content == 0 {
         let what = if behaviour || check.code.classes > 0 {

@@ -37,7 +37,7 @@ fn checks(home: &Path) -> PathBuf {
     home.join(CHECKS)
 }
 
-/// The folder a file's check is kept in, by its checksum.
+/// The folder a file's check is kept in, by its checksum and the rules version.
 fn checked_dir(home: &Path, file: &FileRef) -> Option<PathBuf> {
     let (_, hash) = file.checksum()?;
     let hash: String = hash
@@ -45,11 +45,15 @@ fn checked_dir(home: &Path, file: &FileRef) -> Option<PathBuf> {
         .filter(char::is_ascii_hexdigit)
         .take(40)
         .collect();
-    (hash.len() >= 32).then(|| checks(home).join(hash))
+    let version = rust_minecraft_port_pack::rules::version();
+    (hash.len() >= 32).then(|| checks(home).join(format!("{hash}.r{version}")))
 }
 
 fn read_check(dir: &Path) -> Option<Check> {
-    serde_json::from_str(&fs::read_to_string(dir.join("check.json")).ok()?).ok()
+    let check: Check =
+        serde_json::from_str(&fs::read_to_string(dir.join("check.json")).ok()?).ok()?;
+    // A check made under an older rules version is re-done, not reused.
+    (check.rules_version == rust_minecraft_port_pack::rules::version()).then_some(check)
 }
 
 /// The check of `file` if it was made before.
@@ -330,9 +334,11 @@ mod tests {
             primary: true,
         };
         let long = "ab".repeat(64);
+        let version = rust_minecraft_port_pack::rules::version();
         assert_eq!(
             checked_dir(home, &file(Some(&long), None)).unwrap(),
-            home.join(CHECKS).join("ab".repeat(20))
+            home.join(CHECKS)
+                .join(format!("{}.r{version}", "ab".repeat(20)))
         );
         assert!(checked_dir(home, &file(None, Some("../../etc"))).is_none());
         assert!(checked_dir(home, &file(None, None)).is_none());

@@ -178,6 +178,30 @@ pub enum Feature {
 }
 
 impl Feature {
+    /// The kebab-case key used in `compat-rules.toml` and the check output.
+    pub fn key(self) -> &'static str {
+        match self {
+            Feature::BlockBehaviour => "block-behaviour",
+            Feature::BlockShape => "block-shape",
+            Feature::ItemBehaviour => "item-behaviour",
+            Feature::BlockEntity => "block-entity",
+            Feature::Menu => "menu",
+            Feature::Entity => "entity",
+            Feature::Screen => "screen",
+            Feature::Renderer => "renderer",
+            Feature::Worldgen => "worldgen",
+            Feature::Recipe => "recipe",
+            Feature::Effect => "effect",
+            Feature::Enchantment => "enchantment",
+            Feature::Particle => "particle",
+            Feature::Command => "command",
+            Feature::Network => "network",
+            Feature::Events => "events",
+            Feature::Mixin => "mixin",
+            Feature::Unread => "unread",
+        }
+    }
+
     /// How the coverage line names `n` of them.
     pub fn describe(self, n: usize) -> String {
         let (one, many) = match self {
@@ -283,33 +307,8 @@ fn obfuscated_method(m: &str) -> bool {
             .is_some_and(digits)
 }
 
-/// What a game class (Mojang's names) is, by its package and name.
-fn kind_of_game_class(name: &str) -> Option<Feature> {
-    let rest = name.strip_prefix("net/minecraft/")?;
-    if rest.starts_with("class_") {
-        return Some(Feature::Unread);
-    }
-    let (package, simple) = rest.rsplit_once('/').unwrap_or(("", rest));
-    Some(match package {
-        "world/level/block/entity" => Feature::BlockEntity,
-        p if p.starts_with("world/level/block") => Feature::BlockBehaviour,
-        "world/inventory" if simple.ends_with("Menu") => Feature::Menu,
-        p if p.starts_with("world/entity") => Feature::Entity,
-        p if p.starts_with("world/item/crafting") => Feature::Recipe,
-        p if p.starts_with("world/item/enchantment") => Feature::Enchantment,
-        p if p.starts_with("world/item") => Feature::ItemBehaviour,
-        p if p.starts_with("world/level/levelgen") => Feature::Worldgen,
-        "world/effect" => Feature::Effect,
-        p if p.starts_with("client/gui/screens") || p.starts_with("client/gui/components") => {
-            Feature::Screen
-        }
-        p if p.starts_with("client/renderer") || p.starts_with("client/model") => Feature::Renderer,
-        p if p.starts_with("client/particle") || p.starts_with("core/particles") => {
-            Feature::Particle
-        }
-        _ => return None,
-    })
-}
+// The game-class → feature mapping now lives in crate::rules::kind_of_game_class
+// (data-driven, compat-rules.toml).
 
 /// Events a content mod uses to register what it has: not behaviour.
 fn registration_event(name: &str) -> bool {
@@ -340,6 +339,8 @@ pub struct Code {
     pub events: BTreeSet<String>,
     /// Blocks and items with behaviour, and the methods they override.
     pub examples: BTreeMap<String, Vec<String>>,
+    /// The class (full name) that hit each feature, as evidence.
+    pub evidence: BTreeMap<Feature, Vec<String>>,
 }
 
 impl Code {
@@ -362,10 +363,13 @@ pub fn census<'a>(classes: impl IntoIterator<Item = &'a [u8]>) -> Code {
         classes: own.len(),
         ..Code::default()
     };
-    let mut count = |f: Feature| *code.features.entry(f).or_default() += 1;
+    let mut count = |f: Feature, name: &str| {
+        *code.features.entry(f).or_default() += 1;
+        code.evidence.entry(f).or_default().push(name.to_owned());
+    };
     for c in own.values() {
         if c.mixin {
-            count(Feature::Mixin);
+            count(Feature::Mixin, &c.name);
             continue;
         }
         // The first class outside the jar the chain reaches, and the
@@ -379,7 +383,7 @@ pub fn census<'a>(classes: impl IntoIterator<Item = &'a [u8]>) -> Code {
             seen += 1;
         }
         let base = at.superclass.as_str();
-        let kind = kind_of_game_class(base).or_else(|| {
+        let kind = crate::rules::kind_of_game_class(base).or_else(|| {
             c.interfaces.iter().find_map(|i| match i.as_str() {
                 "net/minecraft/network/protocol/common/custom/CustomPacketPayload" => {
                     Some(Feature::Network)
@@ -436,7 +440,7 @@ pub fn census<'a>(classes: impl IntoIterator<Item = &'a [u8]>) -> Code {
             k => Some(k),
         };
         if let Some(f) = feature {
-            count(f);
+            count(f, &c.name);
         }
     }
     for c in own.values() {
@@ -455,11 +459,16 @@ pub fn census<'a>(classes: impl IntoIterator<Item = &'a [u8]>) -> Code {
                 && !code.features.contains_key(&Feature::Command)
             {
                 code.features.insert(Feature::Command, 1);
+                code.evidence.entry(Feature::Command).or_default().push(c.name.clone());
             }
         }
     }
     if !code.events.is_empty() {
         code.features.insert(Feature::Events, code.events.len());
+        code.evidence
+            .entry(Feature::Events)
+            .or_default()
+            .push(code.events.iter().next().cloned().unwrap_or_default());
     }
     code
 }
