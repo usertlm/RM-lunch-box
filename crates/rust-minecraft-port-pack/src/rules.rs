@@ -18,6 +18,16 @@ pub enum Level {
     No,
 }
 
+impl Level {
+    pub fn label(self) -> &'static str {
+        match self {
+            Level::Works => "works",
+            Level::Partly => "partly",
+            Level::No => "no",
+        }
+    }
+}
+
 /// One rule: the game class it matches (a full `net/minecraft/...` prefix), an
 /// optional simple-name suffix, and the feature it maps to.
 #[derive(Debug, Clone, Deserialize)]

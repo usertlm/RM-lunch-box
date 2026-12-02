@@ -1196,6 +1196,15 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
             for line in &c.skipped {
                 println!("  doesn't: {line}");
             }
+            for f in &c.features {
+                println!(
+                    "  - {} [{}]: {} (x{})",
+                    f.name,
+                    f.level.label(),
+                    f.reason,
+                    f.count
+                );
+            }
         }
         ModsCmd::Install {
             project,

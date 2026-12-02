@@ -493,6 +493,16 @@ impl Launcher {
             if !c.skipped.is_empty() {
                 what = what.child(lines(self.settings.lang.tr("mods.doesnt-port"), &c.skipped));
             }
+            if !c.features.is_empty() {
+                let features: Vec<String> = c
+                    .features
+                    .iter()
+                    .map(|f| {
+                        format!("{} [{}]: {} (×{})", f.name, f.level.label(), f.reason, f.count)
+                    })
+                    .collect();
+                what = what.child(lines(self.settings.lang.tr("mods.features"), &features));
+            }
             page = page.child(what);
         }
         if let Some(Ok(d)) = &details {

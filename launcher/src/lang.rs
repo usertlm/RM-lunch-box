@@ -312,6 +312,7 @@ const STRINGS: &[(&str, &str, &str, &str)] = &[
     ("mods.back-to-results", "Back to results", "返回结果", "Назад к результатам"),
     ("mods.ports", "Ports", "移植内容", "Переносится"),
     ("mods.doesnt-port", "Doesn't port", "无法移植", "Не переносится"),
+    ("mods.features", "Code features", "代码特性", "Функции кода"),
     ("mods.loading", "Loading…", "加载中…", "Загрузка…"),
     ("mods.no-gallery-images", "No gallery images.", "没有图库图片。", "Нет изображений в галерее."),
     ("mods.tab-mods", "Mods", "模组", "Моды"),
