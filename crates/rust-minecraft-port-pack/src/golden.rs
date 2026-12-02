@@ -154,7 +154,8 @@ fn properties_are_read_from_bytecode() {
     for (url, sha512, _expected, label) in GOLDEN {
         let bytes = fetch(url, sha512).unwrap_or_else(|e| panic!("{label}: {e}"));
         let mut jar = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
-        let (mut classes, mut with_props, mut chains) = (0usize, 0usize, 0usize);
+        let (mut classes, mut with_props, mut chains, mut regs) =
+            (0usize, 0usize, 0usize, 0usize);
         for i in 0..jar.len() {
             let mut entry = jar.by_index(i).unwrap();
             let name = entry.name().to_owned();
@@ -169,9 +170,10 @@ fn properties_are_read_from_bytecode() {
                 with_props += 1;
                 chains += props.len();
             }
+            regs += crate::code::block_registrations(&b).len();
         }
         println!(
-            "{label}: {classes} classes, {with_props} with properties, {chains} chains"
+            "{label}: {classes} classes, {with_props} with properties, {chains} chains, {regs} block ids"
         );
     }
 }

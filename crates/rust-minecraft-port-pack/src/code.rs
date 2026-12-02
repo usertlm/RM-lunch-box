@@ -20,9 +20,12 @@ pub struct Properties {
 const TAG_UTF8: u8 = 1;
 const TAG_FLOAT: u8 = 4;
 const TAG_CLASS: u8 = 7;
+const TAG_STRING: u8 = 8;
 const TAG_FIELDREF: u8 = 9;
 const TAG_METHODREF: u8 = 10;
 const TAG_NAMETYPE: u8 = 12;
+const TAG_METHOD_HANDLE: u8 = 15;
+const TAG_INVOKE_DYNAMIC: u8 = 18;
 
 /// The constant-pool entries the interpreter reads, by index.
 #[derive(Default)]
@@ -33,6 +36,9 @@ struct Pool {
     field: HashMap<usize, (usize, usize)>,
     method: HashMap<usize, (usize, usize)>,
     nametype: HashMap<usize, (usize, usize)>,
+    string: HashMap<usize, usize>,
+    handle: HashMap<usize, (u8, usize)>,
+    invokedynamic: HashMap<usize, usize>,
 }
 
 impl Pool {
@@ -54,6 +60,16 @@ impl Pool {
             self.utf8.get(name_idx)?.clone(),
             self.utf8.get(desc_idx)?.clone(),
         ))
+    }
+
+    fn string(&self, idx: usize) -> Option<&str> {
+        self.utf8.get(self.string.get(&idx)?).map(String::as_str)
+    }
+
+    /// The method a MethodHandle names, when it points at a method reference.
+    fn handle_method(&self, idx: usize) -> Option<(String, String, String)> {
+        let (_, reference) = self.handle.get(&idx)?;
+        self.method(*reference)
     }
 }
 
@@ -113,7 +129,9 @@ fn parse_pool(r: &mut Reader) -> Option<Pool> {
             TAG_CLASS => {
                 pool.class.insert(i, r.u2()? as usize);
             }
-            8 => r.skip(2)?, // String (unused)
+            8 => {
+                pool.string.insert(i, r.u2()? as usize);
+            }
             TAG_FIELDREF | 11 => {
                 let c = r.u2()? as usize;
                 let nt = r.u2()? as usize;
@@ -129,9 +147,18 @@ fn parse_pool(r: &mut Reader) -> Option<Pool> {
                 let d = r.u2()? as usize;
                 pool.nametype.insert(i, (n, d));
             }
-            15 => r.skip(3)?,
+            TAG_METHOD_HANDLE => {
+                let kind = r.u1()?;
+                let reference = r.u2()? as usize;
+                pool.handle.insert(i, (kind, reference));
+            }
             16 | 19 | 20 => r.skip(2)?,
-            17 | 18 => r.skip(4)?,
+            17 => r.skip(4)?, // Dynamic
+            TAG_INVOKE_DYNAMIC => {
+                let bootstrap = r.u2()? as usize;
+                r.skip(2)?; // name and type
+                pool.invokedynamic.insert(i, bootstrap);
+            }
             _ => return None,
         }
         i += 1;
@@ -305,54 +332,149 @@ fn method_properties(m: &Method, pool: &Pool) -> Option<Properties> {
     any.then_some(props)
 }
 
+/// A parsed class: its constant pool, methods and bootstrap-method arguments.
+struct Class {
+    pool: Pool,
+    methods: Vec<Method>,
+    /// Each bootstrap method's arguments, as MethodHandle indices.
+    bootstraps: Vec<Vec<usize>>,
+}
+
+fn parse(bytes: &[u8]) -> Option<Class> {
+    let mut r = Reader { bytes, at: 0 };
+    if r.u4()? != 0xCAFE_BABE {
+        return None;
+    }
+    r.skip(4)?;
+    let pool = parse_pool(&mut r)?;
+    r.skip(2)?; // access flags
+    r.skip(2)?; // this class
+    r.skip(2)?; // super class
+    let interfaces = r.u2()? as usize;
+    r.skip(interfaces * 2)?;
+    // Fields.
+    let fields = r.u2()? as usize;
+    for _ in 0..fields {
+        r.skip(6)?;
+        let attrs = r.u2()? as usize;
+        for _ in 0..attrs {
+            r.skip(2)?;
+            let len = r.u4()? as usize;
+            r.skip(len)?;
+        }
+    }
+    let methods = methods(&mut r, &pool)?;
+    // Class attributes: read the BootstrapMethods table.
+    let attrs = r.u2()? as usize;
+    let mut bootstraps = Vec::new();
+    for _ in 0..attrs {
+        let name_idx = r.u2()? as usize;
+        let len = r.u4()? as usize;
+        if pool.utf8.get(&name_idx).map(String::as_str) == Some("BootstrapMethods") {
+            let start = r.at;
+            let n = r.u2()? as usize;
+            for _ in 0..n {
+                r.skip(2)?; // bootstrap method reference
+                let argn = r.u2()? as usize;
+                let mut args = Vec::with_capacity(argn);
+                for _ in 0..argn {
+                    args.push(r.u2()? as usize);
+                }
+                bootstraps.push(args);
+            }
+            r.at = start + len;
+        } else {
+            r.skip(len)?;
+        }
+    }
+    Some(Class {
+        pool,
+        methods,
+        bootstraps,
+    })
+}
+
 /// The `BlockBehaviour.Properties` chains of a class file.
 pub fn class_properties(bytes: &[u8]) -> Vec<Properties> {
-    let mut r = Reader { bytes, at: 0 };
-    if r.u4() != Some(0xCAFE_BABE) {
-        return Vec::new();
-    }
-    let Some(pool) = r.skip(4).and_then(|_| parse_pool(&mut r)) else {
+    let Some(c) = parse(bytes) else {
         return Vec::new();
     };
-    // access flags, this class, super class, interfaces.
-    if r.skip(2).is_none() || r.skip(2).is_none() || r.skip(2).is_none() {
-        return Vec::new();
-    }
-    let Some(interfaces) = r.u2() else {
-        return Vec::new();
-    };
-    if r.skip(interfaces as usize * 2).is_none() {
-        return Vec::new();
-    }
-    // Fields.
-    let Some(fields) = r.u2() else {
-        return Vec::new();
-    };
-    for _ in 0..fields {
-        if r.skip(6).is_none() {
-            return Vec::new();
-        }
-        let Some(attrs) = r.u2() else {
-            return Vec::new();
-        };
-        for _ in 0..attrs {
-            if r.skip(2).is_none() {
-                return Vec::new();
-            }
-            let Some(len) = r.u4() else {
-                return Vec::new();
-            };
-            if r.skip(len as usize).is_none() {
-                return Vec::new();
-            }
-        }
-    }
-    let Some(ms) = methods(&mut r, &pool) else {
-        return Vec::new();
-    };
-    ms.iter()
-        .filter_map(|m| method_properties(m, &pool))
+    c.methods
+        .iter()
+        .filter_map(|m| method_properties(m, &c.pool))
         .collect()
+}
+
+/// Scans forward from `at` for an `invokedynamic` whose lambda method carries a
+/// `BlockBehaviour.Properties` chain, and returns that chain.
+fn lambda_props(c: &Class, code: &[u8], mut at: usize) -> Option<Properties> {
+    while at < code.len() {
+        let op = code[at];
+        match op {
+            0xBA => {
+                // invokedynamic
+                let idx = u2(code, at + 1)?;
+                let bootstrap = *c.pool.invokedynamic.get(&idx)?;
+                let args = c.bootstraps.get(bootstrap)?;
+                // LambdaMetafactory's arguments: [samMethodType, implMethod, instantiatedMethodType].
+                let impl_handle = *args.get(1)?;
+                let (_, name, _) = c.pool.handle_method(impl_handle)?;
+                let method = c.methods.iter().find(|m| m.name == name)?;
+                return method_properties(method, &c.pool);
+            }
+            _ => {
+                let n = len(op)?;
+                at += n;
+            }
+        }
+    }
+    None
+}
+
+/// Block registrations: a `LDC "id"` followed by an `invokedynamic` whose lambda
+/// builds a `BlockBehaviour.Properties` chain. `(block id, properties)` per hit.
+pub fn block_registrations(bytes: &[u8]) -> Vec<(String, Properties)> {
+    let Some(c) = parse(bytes) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for m in &c.methods {
+        let mut at = 0;
+        while at < m.code.len() {
+            let op = m.code[at];
+            match op {
+                0x12 => {
+                    // ldc: 1-byte constant-pool index
+                    if let Some(&idx) = m.code.get(at + 1) {
+                        if let Some(id) = c.pool.string(idx as usize) {
+                            if let Some(p) = lambda_props(&c, &m.code, at + 2) {
+                                out.push((id.to_owned(), p));
+                            }
+                        }
+                    }
+                    at += 2;
+                }
+                0x13 => {
+                    // ldc_w: 2-byte index
+                    if let Some(idx) = u2(&m.code, at + 1) {
+                        if let Some(id) = c.pool.string(idx) {
+                            if let Some(p) = lambda_props(&c, &m.code, at + 3) {
+                                out.push((id.to_owned(), p));
+                            }
+                        }
+                    }
+                    at += 3;
+                }
+                _ => {
+                    let Some(n) = len(op) else {
+                        break;
+                    };
+                    at += n;
+                }
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
