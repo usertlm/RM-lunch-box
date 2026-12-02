@@ -9,6 +9,7 @@ pub mod carry;
 pub mod check;
 pub mod classes;
 pub mod classify;
+pub mod code;
 pub mod fetch;
 #[cfg(test)]
 mod golden;

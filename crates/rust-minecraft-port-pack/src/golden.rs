@@ -147,3 +147,31 @@ fn real_mods_keep_their_verdict() {
         );
     }
 }
+
+#[test]
+#[ignore]
+fn properties_are_read_from_bytecode() {
+    for (url, sha512, _expected, label) in GOLDEN {
+        let bytes = fetch(url, sha512).unwrap_or_else(|e| panic!("{label}: {e}"));
+        let mut jar = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let (mut classes, mut with_props, mut chains) = (0usize, 0usize, 0usize);
+        for i in 0..jar.len() {
+            let mut entry = jar.by_index(i).unwrap();
+            let name = entry.name().to_owned();
+            if !name.ends_with(".class") {
+                continue;
+            }
+            let mut b = Vec::new();
+            entry.read_to_end(&mut b).unwrap();
+            classes += 1;
+            let props = crate::code::class_properties(&b);
+            if !props.is_empty() {
+                with_props += 1;
+                chains += props.len();
+            }
+        }
+        println!(
+            "{label}: {classes} classes, {with_props} with properties, {chains} chains"
+        );
+    }
+}
