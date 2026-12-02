@@ -7,6 +7,7 @@
 use super::{pick, safe_name, Kind, Project, Source, SourceId, Support, Version};
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 const MANIFEST: &str = "mod-browser.json";
@@ -150,6 +151,25 @@ fn add(
     Ok(())
 }
 
+/// A resource pack must carry a `pack.mcmeta` the game reads: a `pack` section. A missing or
+/// malformed one is refused before the pack lands in `resourcepacks/`.
+fn check_resource_pack(path: &Path) -> Result<(), String> {
+    let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut meta = zip
+        .by_name("pack.mcmeta")
+        .map_err(|_| "has no pack.mcmeta: it isn't a resource pack.".to_owned())?;
+    let mut bytes = Vec::new();
+    meta.read_to_end(&mut bytes)
+        .map_err(|e| format!("pack.mcmeta: {e}"))?;
+    let v: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|e| format!("pack.mcmeta: {e}"))?;
+    if v.get("pack").is_none() {
+        return Err("pack.mcmeta has no pack section.".into());
+    }
+    Ok(())
+}
+
 /// Installs `project` (and what it needs) into the game folder `home`. A project already
 /// installed is updated to the version chosen. `progress` gets a line per file and the fraction;
 /// `cancelled` is asked between steps, and a `true` stops with `Cancelled.`.
@@ -204,6 +224,9 @@ pub fn install(
         }
         let line = format!("{} {}", p.title, step.version.number);
         let path = source.fetch(file, &home.join(folder_name), &|f| progress(&line, f))?;
+        if p.kind == Kind::ResourcePack {
+            check_resource_pack(&path)?;
+        }
         let (algo, hash) = file.checksum().expect("fetch checks for one");
         if let Some(old) = &old {
             if old.file != relative {

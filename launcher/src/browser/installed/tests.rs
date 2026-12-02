@@ -123,14 +123,27 @@ fn home(name: &str) -> PathBuf {
 
 const NONE: &dyn Fn(&str, f32) = &|_, _| {};
 
+/// A resource-pack zip: `pack.mcmeta` plus `data`, so it passes the pack.mcmeta check.
+fn rp(body: &[u8]) -> Vec<u8> {
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let opts = zip::write::SimpleFileOptions::default();
+    zip.start_file("pack.mcmeta", opts).unwrap();
+    zip.write_all(br#"{"pack":{"pack_format":34,"description":"test"}}"#)
+        .unwrap();
+    zip.start_file("data", opts).unwrap();
+    zip.write_all(body).unwrap();
+    zip.finish().unwrap().into_inner()
+}
+
 #[test]
 fn installs_with_dependencies_then_updates_and_removes() {
     let home = home("cycle");
     let mut fake = Fake::default();
     fake.add(project("base", Kind::ResourcePack));
     fake.add(project("addon", Kind::ResourcePack));
-    fake.release("base", "1", &[], b"base pack", false);
-    fake.release("addon", "1", &["base"], b"addon pack", false);
+    fake.release("base", "1", &[], &rp(b"base pack"), false);
+    fake.release("addon", "1", &["base"], &rp(b"addon pack"), false);
     let addon = fake.project("addon").unwrap();
 
     let done = install(&fake, &addon, false, &home, NONE, &|| false).unwrap();
@@ -143,7 +156,7 @@ fn installs_with_dependencies_then_updates_and_removes() {
     assert!(done[1].checksum.starts_with("SHA-512:"));
     assert_eq!(
         fs::read(home.join("resourcepacks/addon-1.zip")).unwrap(),
-        b"addon pack"
+        rp(b"addon pack")
     );
     assert_eq!(Installed::load(&home).entries.len(), 2);
 
@@ -153,14 +166,14 @@ fn installs_with_dependencies_then_updates_and_removes() {
     assert!(!home.join("resourcepacks/base-1.zip").exists());
 
     // An update replaces the old file.
-    fake.release("addon", "2", &["base"], b"addon pack v2", false);
+    fake.release("addon", "2", &["base"], &rp(b"addon pack v2"), false);
     let entry = Installed::load(&home).lookup("addon").cloned().unwrap();
     assert_eq!(update_for(&fake, &entry).unwrap().unwrap().number, "2");
     install(&fake, &addon, false, &home, NONE, &|| false).unwrap();
     assert!(!home.join("resourcepacks/addon-1.zip").exists());
     assert_eq!(
         fs::read(home.join("resourcepacks/addon-2.zip")).unwrap(),
-        b"addon pack v2"
+        rp(b"addon pack v2")
     );
     let entry = Installed::load(&home)
         .lookup("addon-slug")
